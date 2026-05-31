@@ -12,6 +12,12 @@ x-aegis-common: &aegis-common
     context: .
     dockerfile: locks/Dockerfile
   restart: unless-stopped
+  # NET_ADMIN lets the chaos fault-injectors run `tc qdisc ... netem` inside the
+  # container; it is not in Docker's default capability set, so without it the
+  # slow-follower injector fails with "RTNETLINK answers: Operation not permitted".
+  # All nodes inherit it via the <<: *aegis-common merge.
+  cap_add:
+    - NET_ADMIN
   environment:
     AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
     AEGIS_NODE1_HOST: node1
