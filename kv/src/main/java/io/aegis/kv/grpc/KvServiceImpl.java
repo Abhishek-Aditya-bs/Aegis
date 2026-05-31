@@ -35,7 +35,7 @@ import java.io.IOException;
  * Reads use the linearizable read path. Watches subscribe to the in-process
  * {@link KvEventBus}, which is fed by every replica's state machine — so a
  * client connected to <em>any</em> live replica sees the same committed event
- * stream. That satisfies the spec's "watch survives leader failover" criterion
+ * stream. That satisfies the "watch survives leader failover" guarantee
  * for clients connected to a surviving node.</p>
  */
 public class KvServiceImpl extends KvServiceGrpc.KvServiceImplBase {

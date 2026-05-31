@@ -1,6 +1,6 @@
-"""M11 verifier logic — offline, via RecordedSandboxRunner (no docker).
+"""Counterfactual verifier logic — offline, via RecordedSandboxRunner (no docker).
 
-Two cases the spec demands:
+Two cases the verifier must handle:
 
 * an **improving** proposal → ``report.improved is True``, the summary carries
   both before/after numbers, and a PR built from it is a normal (non-draft) PR

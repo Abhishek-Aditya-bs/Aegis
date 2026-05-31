@@ -1,7 +1,7 @@
 """ConsensusOps-Bench runner — load the labelled corpus, score two
 capabilities, print (or emit JSON for) a clean scorecard.
 
-Run the built-in baseline (AEGIS's own M6 classifier + M13 heuristic
+Run the built-in baseline (AEGIS's own deterministic classifier + heuristic
 diagnoser) over ``agents/incidents/``::
 
     cd agents && .venv/bin/python -m aegis_agents.benchmark
@@ -13,14 +13,14 @@ Both scored components are swappable so a third party can benchmark *their
 own* agent against the same labelled corpus:
 
 - **classifier** — any ``Callable[[TelemetryWindow], Anomaly]``. The built-in
-  baseline is :func:`baseline_classifier` (the M6
+  baseline is :func:`baseline_classifier` (the
   :class:`~aegis_agents.classifier.graph.ClassifierGraph`). Only the emitted
   ``Anomaly.kind`` is scored, against each incident's ``classifier_label``.
 - **diagnoser** — any object satisfying the
   :class:`~aegis_agents.postmortem.diagnosis.Diagnoser` protocol (a
   ``diagnose(*, anomaly, window, source) -> DiagnosisResult``). The built-in
   baseline is :class:`~aegis_agents.postmortem.diagnosis.HeuristicDiagnoser`.
-  Root-cause scoring reuses M13's
+  Root-cause scoring reuses
   :func:`~aegis_agents.postmortem.eval_diagnosis.evaluate`.
 
 Example — score your own diagnoser::
@@ -62,7 +62,7 @@ Classifier = Callable[[TelemetryWindow], Anomaly]
 
 
 def baseline_classifier() -> Classifier:
-    """The built-in AEGIS M6 classifier as a plain callable.
+    """The built-in AEGIS anomaly classifier as a plain callable.
 
     No LLM in this path — it's the deterministic LangGraph rule pipeline.
     Constructed once and reused across the corpus.
@@ -72,7 +72,7 @@ def baseline_classifier() -> Classifier:
 
 
 def default_diagnoser() -> Diagnoser:
-    """The built-in AEGIS M13 heuristic root-cause diagnoser (the baseline)."""
+    """The built-in AEGIS heuristic root-cause diagnoser (the baseline)."""
     return HeuristicDiagnoser()
 
 
@@ -153,10 +153,10 @@ def score_classification(
     """Run ``classifier`` over every incident; score the emitted ``kind``
     against the incident's ``classifier_label``.
 
-    The window is built with the same projection M13's eval uses
+    The window is built with the same projection the root-cause eval uses
     (:func:`window_from_incident`), so the classifier sees exactly the
-    telemetry the diagnoser sees — and the same telemetry the live M6 path
-    would consume.
+    telemetry the diagnoser sees — and the same telemetry the live classifier
+    path would consume.
     """
     report = ClassificationReport()
     for record in corpus:

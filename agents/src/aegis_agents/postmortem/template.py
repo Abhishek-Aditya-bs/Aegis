@@ -8,8 +8,8 @@ Used by:
 3. **Fallback** — if the Claude strategy errors out at runtime, the
    drafter swaps in the template so the operator gets *something*.
 
-The output sections match the spec exactly: Summary, Impact, Timeline,
-Root Cause, Contributing Factors, Lessons, Action Items. The template is
+The output uses a fixed section order: Summary, Impact, Timeline, Root
+Cause, Contributing Factors, Lessons, Action Items. The template is
 populated from the gathered tool evidence — it's not just an empty form.
 """
 from __future__ import annotations
@@ -124,7 +124,7 @@ class TemplateDraftStrategy:
         lines.append("")
 
         lines.append("## Root Cause")
-        # M13: lead the section with the ranked causal hypothesis + cited
+        # Lead the section with the ranked causal hypothesis + cited
         # most-similar past incident before the prose narrative.
         lines.extend(_render_ranked_hypotheses(evidence))
         lines.append("")
@@ -172,7 +172,7 @@ def _render_timeline(timeline: dict[str, Any]) -> list[str]:
 
 
 def _render_ranked_hypotheses(evidence: dict[str, Any]) -> list[str]:
-    """M13 ranked root-cause block — leads the Root Cause section.
+    """Ranked root-cause block — leads the Root Cause section.
 
     Renders the diagnoser's ranked candidate causes (cause, confidence,
     evidence) followed by the cited most-similar past incident. Degrades

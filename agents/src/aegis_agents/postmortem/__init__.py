@@ -1,11 +1,11 @@
-"""M8 — postmortem drafter.
+"""Postmortem drafter.
 
 Public surface:
 
 - :class:`PostmortemDrafter` — orchestrates tool calls + strategy and
   returns markdown.
-- :class:`TemplateDraftStrategy` — deterministic, no-LLM fallback (used by
-  tests and by the offline replay path).
+- :class:`TemplateDraftStrategy` — deterministic, no-LLM fallback used by
+  tests and by the offline replay path.
 - :class:`ClaudeAgentDraftStrategy` — optional LLM-narrated strategy that
   calls Claude via the Anthropic Messages SDK tool-use loop (the
   ``anthropic`` package, installed via the ``claude`` extra) with the four
@@ -50,7 +50,7 @@ __all__ = [
     "TelemetrySource",
     "CannedTelemetrySource",
     "RedisTelemetrySource",
-    # M13 — ranked root-cause diagnosis + eval + corpus
+    # Ranked root-cause diagnosis + eval + corpus
     "Diagnoser",
     "DiagnosisResult",
     "Hypothesis",

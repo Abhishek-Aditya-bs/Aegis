@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * End-to-end test of M3: a real 3-node Ratis cluster with {@link KvStateMachine}.
+ * End-to-end test of the KV configuration store: a real 3-node Ratis cluster with {@link KvStateMachine}.
  * Verifies replication, range/history queries via Raft's read-only path, and
  * watch event propagation on every replica (the "watch survives leader failover"
  * guarantee — events flow on followers, so a client connected to any surviving

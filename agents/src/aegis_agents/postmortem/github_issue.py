@@ -1,9 +1,9 @@
 """GitHub Issue publisher for the postmortem drafter.
 
-Mirrors the shape of the M7 PR publisher but opens an Issue, not a PR.
-The same idempotency story applies: re-running on the same anomaly
-evidence reuses the same issue title (which is stable across invocations)
-and the publisher will not open a duplicate.
+Mirrors the shape of the config proposer's PR publisher but opens an
+Issue, not a PR. The same idempotency story applies: re-running on the
+same anomaly evidence reuses the same issue title (which is stable across
+invocations) and the publisher will not open a duplicate.
 """
 from __future__ import annotations
 

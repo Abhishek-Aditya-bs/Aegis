@@ -1,4 +1,4 @@
-"""M13 evaluation harness — scores a diagnoser against the labelled corpus.
+"""Evaluation harness — scores a diagnoser against the labelled corpus.
 
 Reports **top-1** and **top-k** root-cause accuracy. This is the result that
 answers *"why is the LLM here at all?"*: run the same harness with the

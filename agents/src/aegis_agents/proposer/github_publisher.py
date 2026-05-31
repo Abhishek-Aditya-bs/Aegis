@@ -19,8 +19,8 @@ The "idempotent" parts are how we keep the agent quiet under chronic
 anomalies — if the proposer fires every 30s, we don't open 100 duplicate
 PRs.
 
-M12 safety envelope
--------------------
+Safety envelope
+---------------
 Both proposers run the *resulting* config (current YAML + proposed patch)
 through the deterministic :mod:`.safety` validator **before** any PR is
 assembled or opened. If the config is unsafe the proposal is *blocked*
@@ -48,14 +48,15 @@ BLOCKED_UNSAFE = "blocked_unsafe"
 
 
 class Verifier(Protocol):
-    """M11 verification hook — opt-in. Given the anomaly and the deployed vs
-    resulting (proposed) full config, replay the triggering chaos trace in a
-    sandbox and return a ``VerificationReport`` (anything with ``improved`` /
-    ``label`` / ``summary`` / ``source`` / ``deltas``). Returning ``None`` means
-    "couldn't verify" — the proposer falls back to the unverified flow.
+    """Counterfactual verification hook — opt-in. Given the anomaly and the
+    deployed vs resulting (proposed) full config, replay the triggering chaos
+    trace in a sandbox and return a ``VerificationReport`` (anything with
+    ``improved`` / ``label`` / ``summary`` / ``source`` / ``deltas``). Returning
+    ``None`` means "couldn't verify" — the proposer falls back to the unverified
+    flow.
 
     Default proposer behaviour is unchanged because ``verifier`` defaults to
-    ``None`` everywhere; only an explicit verifier turns the M11 path on.
+    ``None`` everywhere; only an explicit verifier turns verification on.
     """
 
     def verify(self, anomaly: Anomaly, config_before: dict[str, Any],
@@ -89,7 +90,7 @@ class ProposerResult:
     branch: str | None = None
     message: str = ""
     violations: list[Violation] = field(default_factory=list)
-    #: M11: the VerificationReport, when verification ran. ``None`` otherwise.
+    #: The VerificationReport, when verification ran. ``None`` otherwise.
     verification: Any | None = None
 
 
@@ -139,8 +140,8 @@ class _Repo(Protocol):
 class DryRunProposer:
     """No-network proposer — assembles the payload and returns it.
 
-    ``verifier`` (M11, optional) turns on counterfactual verification: after the
-    M12 safety gate passes, the triggering chaos trace is replayed in a sandbox
+    ``verifier`` (optional) turns on counterfactual verification: after the
+    safety gate passes, the triggering chaos trace is replayed in a sandbox
     under the deployed vs proposed config and the empirical proof is embedded in
     the PR. It defaults to ``None`` (off) so existing behaviour is unchanged.
     """
@@ -156,7 +157,7 @@ class DryRunProposer:
         if not patch.has_changes:
             return ProposerResult(status="no_change", payload=None,
                                    message=f"No tuning recommended for {anomaly.kind}.")
-        # Compute the *resulting* full config and gate it through the M12 safety
+        # Compute the *resulting* full config and gate it through the safety
         # envelope BEFORE assembling any payload. Unsafe → blocked, no payload.
         resulting = apply_patch(self._current_yaml, patch)
         verdict = validate_config(resulting)
@@ -164,7 +165,7 @@ class DryRunProposer:
             _log_block(anomaly, verdict)
             return _blocked_result(verdict)
         updated_yaml = render_patch_yaml(resulting)
-        # M11 (opt-in): if safe, replay the trace before/after in a sandbox.
+        # Opt-in verification: if safe, replay the trace before/after in a sandbox.
         report = _run_verifier(self._verifier, anomaly,
                                _parse_yaml(self._current_yaml), resulting)
         payload = build_pr_payload(
@@ -214,7 +215,7 @@ class GithubProposer:
             return ProposerResult(status="no_change", payload=None,
                                    message=f"No tuning recommended for {anomaly.kind}.")
 
-        # 2a. M12 safety envelope — validate the RESULTING config before we
+        # 2a. Safety envelope — validate the RESULTING config before we
         # create a branch, commit, or open a PR. A blocked proposal must never
         # reach the create_pull call below.
         resulting = apply_patch(current_text, patch)
@@ -223,8 +224,8 @@ class GithubProposer:
             _log_block(anomaly, verdict)
             return _blocked_result(verdict)
 
-        # 2b. M11 (opt-in): replay the trace before/after in a sandbox and embed
-        # the empirical proof. A non-improving proposal becomes a draft below.
+        # 2b. Opt-in verification: replay the trace before/after in a sandbox and
+        # embed the empirical proof. A non-improving proposal becomes a draft below.
         report = _run_verifier(self._verifier, anomaly,
                                _parse_yaml(current_text), resulting)
 
@@ -270,7 +271,7 @@ class GithubProposer:
                 branch=payload.branch_name,
             )
 
-        # 5. PR (open if missing). A non-improving (M11) proposal opens as draft.
+        # 5. PR (open if missing). A non-improving proposal opens as draft.
         return self._reuse_pr_if_exists(payload, fallback_open=True, report=report)
 
     def _safe_get_branch(self, name: str):
@@ -308,7 +309,7 @@ class GithubProposer:
                                verification=report)
 
     def _create_pull(self, payload: PullRequestPayload):
-        """Create the PR, requesting draft mode when M11 found no improvement.
+        """Create the PR, requesting draft mode when verification found no improvement.
 
         ``draft=`` is only passed when the payload asks for it, and we fall back
         to a non-draft call if the repo shim doesn't accept the kwarg — so a

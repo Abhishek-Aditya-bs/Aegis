@@ -1,8 +1,9 @@
 """OpenRouter (OpenAI-compatible) backend for the LLM call sites.
 
 The two LLM call sites in this package — :class:`ClaudeAgentDraftStrategy`
-(M8 postmortem) and :class:`RetrievalAugmentedDiagnoser` (M13 root-cause) —
-were written against the **Anthropic Messages SDK** (``client.messages.create``).
+(postmortem drafter) and :class:`RetrievalAugmentedDiagnoser` (root-cause
+diagnoser) — were written against the **Anthropic Messages SDK**
+(``client.messages.create``).
 OpenRouter, however, exposes the **OpenAI chat-completions** API, which is a
 different wire format. This module bridges the two: :class:`OpenRouterClient`
 exposes a ``.messages.create(...)`` method with the same signature and the same

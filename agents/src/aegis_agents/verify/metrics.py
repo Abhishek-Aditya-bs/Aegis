@@ -1,11 +1,11 @@
-"""Target-metric extraction from a telemetry capture (M11).
+"""Target-metric extraction from a telemetry capture.
 
 The verifier replays the *exact* chaos trace that triggered an anomaly under
 two configs (current vs proposed) in a throwaway sandbox, captures telemetry,
 and compares the same handful of numbers before and after. This module is the
 "same handful of numbers" — pure functions over a
-:class:`~aegis_agents.common.telemetry.TelemetryWindow` (the same shape the M6
-classifier already consumes from the chaos fixtures / Prometheus scrape).
+:class:`~aegis_agents.common.telemetry.TelemetryWindow` (the same shape the
+anomaly classifier already consumes from the chaos fixtures / Prometheus scrape).
 
 The four target metrics (one per failure family the proposer tunes for):
 

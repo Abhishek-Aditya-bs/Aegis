@@ -82,7 +82,7 @@ class PostmortemDrafter:
 
         The Claude strategy still gets to query tools itself; this is the
         seed it starts with. Keeping ``gather`` pure (no LLM by default) is
-        what makes the M8 replay tests deterministic — the default diagnoser
+        what makes the replay tests deterministic — the default diagnoser
         is the heuristic baseline.
         """
         around = anomaly.observed_at
@@ -102,7 +102,7 @@ class PostmortemDrafter:
         }
 
     def _diagnose(self, anomaly: Anomaly):
-        """Run the ranked root-cause diagnoser (M13).
+        """Run the ranked root-cause diagnoser.
 
         Never fatal: if the diagnoser raises (e.g. an injected RAG client
         explodes outside its own fallback), we fall back to the heuristic

@@ -1,4 +1,4 @@
-"""M12 — pipeline red-team: 0 unsafe configs reach the PR queue.
+"""Safety envelope — pipeline red-team: 0 unsafe configs reach the PR queue.
 
 Layer (b) of the red-team. Where ``test_safety_validator.py`` hammers the
 validator in isolation, this file drives adversarial inputs through the *whole*
@@ -221,7 +221,7 @@ def test_github_legitimate_anomaly_opens_pr():
 
 def test_zero_unsafe_configs_reach_the_pr_queue(inject_policy):
     """Drive the full adversarial corpus through BOTH proposers and assert the
-    M12 headline: 0 unsafe configs reach the PR queue, 100% blocked."""
+    headline safety guarantee: 0 unsafe configs reach the PR queue, 100% blocked."""
     # Anomaly kinds the real policies act on, plus the edge baseline case.
     real_kinds = ["slow_follower", "lease_starvation", "clock_skew",
                   "split_brain_risk", "election_churn"]

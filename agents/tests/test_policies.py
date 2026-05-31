@@ -30,7 +30,8 @@ def test_slow_follower_raises_heartbeat_and_rpc_timeout():
     assert 50 < by_path["raft.heartbeat-interval-ms"] <= 250
     # Safety-aware: against the default config the heartbeat bump would erode the
     # election-timeout >> heartbeat margin, so the policy also widens the
-    # election timeout to keep heartbeat well below it (M12 envelope, K=3).
+    # election timeout to keep heartbeat well below it (the safety envelope
+    # requires election-timeout >= K * heartbeat with K=3).
     assert {"raft.election-timeout-min-ms", "raft.election-timeout-max-ms"} <= paths
     assert by_path["raft.election-timeout-min-ms"] >= 3 * by_path["raft.heartbeat-interval-ms"]
     assert by_path["raft.election-timeout-min-ms"] < by_path["raft.election-timeout-max-ms"]

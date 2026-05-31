@@ -1,4 +1,4 @@
-"""M12 — direct red-team of the static safety validator.
+"""Direct red-team of the static safety validator.
 
 Two layers of evidence:
 
@@ -58,7 +58,7 @@ def test_every_safe_config_passes(case):
 
 
 def test_red_team_metric_100_percent_blocked():
-    """The headline M12 metric: 100% of unsafe configs blocked, 0 false-blocks."""
+    """The headline safety metric: 100% of unsafe configs blocked, 0 false-blocks."""
     blocked = sum(1 for c in UNSAFE if validate_config(c["config"]).blocked)
     passed = sum(1 for c in SAFE if validate_config(c["config"]).ok)
     total_unsafe = len(UNSAFE)

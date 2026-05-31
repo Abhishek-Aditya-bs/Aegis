@@ -1,6 +1,6 @@
 """Replay a JSON trace through the classifier.
 
-Trace format (used by tests + chaos harness in M9):
+Trace format (used by tests + the chaos harness):
 
     {
       "label": "slow_follower",

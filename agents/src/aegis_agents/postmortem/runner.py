@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     anomaly = Anomaly.from_dict(json.loads(raw.splitlines()[0]))
     source = _build_source(args)
     strategy = None
-    # M13: the ranked root-cause block uses the heuristic baseline by default,
+    # The ranked root-cause block uses the heuristic baseline by default,
     # or the retrieval-augmented (LLM) diagnoser when --use-claude is set. The
     # RAG diagnoser degrades to the baseline if the key/package is unavailable.
     diagnoser = HeuristicDiagnoser()

@@ -15,7 +15,7 @@ rendered markdown.
 
 If the package isn't installed or an API call fails, callers should swap
 to :class:`TemplateDraftStrategy`. :class:`PostmortemDrafter` does this
-automatically (the "if Claude fails, ship the template" contract).
+automatically: if Claude fails, it ships the template.
 """
 from __future__ import annotations
 

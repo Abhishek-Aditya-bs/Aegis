@@ -1,6 +1,6 @@
 """Telemetry sample records.
 
-Two delivery vectors come out of M5:
+Two delivery vectors come out of the telemetry pipeline:
 
 1. **Redis Streams** events — sealed `RaftEvent` hierarchy serialised as
    flat field maps by :class:`RedisRaftEventPublisher` on the Java side.

@@ -36,7 +36,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--base-branch", default=os.environ.get("AEGIS_AGENT_BASE_BRANCH", "main"))
     p.add_argument("--github-token", default=os.environ.get("GITHUB_TOKEN"))
     p.add_argument("--input", type=Path, default=None, help="Read Anomaly JSON from FILE instead of stdin.")
-    # M11 — counterfactual verification (opt-in). Default off keeps the flow as-is.
+    # Counterfactual verification (opt-in). Default off keeps the flow as-is.
     p.add_argument("--verify", action="store_true",
                    help="Enable M11 counterfactual verification (shortcut for --verify-mode recorded).")
     p.add_argument("--verify-mode", choices=["off", "docker", "recorded"], default="off",
@@ -100,7 +100,7 @@ def _verify_mode(args) -> str:
 
 
 def _build_verifier(args, anomaly: Anomaly):
-    """Construct the M11 verifier for the requested mode (or ``None`` = off).
+    """Construct the verifier for the requested mode (or ``None`` = off).
 
     Imported lazily so the proposer has no import-time dependency on the verify
     subpackage when verification is off (the default)."""

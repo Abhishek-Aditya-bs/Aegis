@@ -1,4 +1,4 @@
-"""Adapter that plugs the M11 verifier into the M7 proposer.
+"""Adapter that plugs the counterfactual verifier into the config proposer.
 
 The proposer defines a tiny ``Verifier`` protocol
 (``verify(anomaly, config_before, config_after) -> report | None``) and stays

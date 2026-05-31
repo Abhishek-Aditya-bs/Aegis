@@ -1,4 +1,4 @@
-"""M7 — config-diff proposer.
+"""Config-diff proposer.
 
 Public surface:
 
@@ -7,7 +7,7 @@ Public surface:
 - :class:`PullRequestPayload` — what would be submitted to GitHub.
 - :class:`GithubProposer` — production publisher (PyGithub-backed).
 - :class:`DryRunProposer` — test / demo publisher; returns the payload.
-- :func:`validate_config` / :class:`SafetyVerdict` — M12 safety envelope.
+- :func:`validate_config` / :class:`SafetyVerdict` — the safety envelope.
 """
 
 from .diff import ConfigPatch, propose_patch, apply_patch, render_patch_yaml

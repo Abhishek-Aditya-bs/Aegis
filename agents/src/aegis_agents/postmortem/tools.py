@@ -1,12 +1,12 @@
-"""The four bounded tools the spec calls out for M8.
+"""The four bounded tools backing the postmortem drafter.
 
 Each tool function returns a JSON-serialisable dict. The optional
 LLM-narrated strategy (Anthropic Messages SDK tool-use loop) wraps these
 into tool definitions; the template strategy calls them directly to
 gather evidence before rendering.
 
-Why "bounded": the spec is explicit that the agent gets a small, fixed
-tool budget. Two consequences:
+Why "bounded": the agent gets a small, fixed tool budget. Two
+consequences:
 
 1. We don't expose ad-hoc cluster RPCs (kv.get, lock.acquire) as tools.
    Those are control-plane mutations and would violate the

@@ -1,4 +1,4 @@
-"""M13 — ranked root-cause diagnosis.
+"""Ranked root-cause diagnosis.
 
 Upgrades the postmortem from prose-only to a **ranked causal hypothesis**:
 given an incident's telemetry, produce a ranked list of candidate root
@@ -9,9 +9,9 @@ strings::
 
 Two strategies share one interface (:class:`Diagnoser`):
 
-- :class:`HeuristicDiagnoser` — the deterministic BASELINE. Reuses the M6
-  classifier rules (the *same* signals the decision path uses), adds
-  cross-signal correlation, and blends in retrieval
+- :class:`HeuristicDiagnoser` — the deterministic BASELINE. Reuses the
+  deterministic classifier rules (the *same* signals the decision path
+  uses), adds cross-signal correlation, and blends in retrieval
   (:func:`find_similar_past_incident`). Fully offline, no API key, no
   network — the thing CI scores.
 
@@ -19,8 +19,8 @@ Two strategies share one interface (:class:`Diagnoser`):
   top-k similar past incidents and asks Claude (via the existing Anthropic
   tool-use machinery) to rank the hypotheses with evidence. It **degrades to
   the heuristic baseline** when the ``anthropic`` package is missing, no API
-  key is set, or any API call fails — exactly the M8 graceful-fallback
-  contract. In tests it's exercised with a mocked Anthropic client.
+  key is set, or any API call fails — the same graceful-fallback contract as
+  the drafter. In tests it's exercised with a mocked Anthropic client.
 
 The LLM stays strictly in the postmortem-diagnosis path — never the
 classifier decision path, never the data plane. The default postmortem
@@ -101,9 +101,9 @@ class HeuristicDiagnoser:
 
     Pipeline:
 
-    1. Run the five M6 rules over the window. Each fired rule maps to a
-       candidate root cause via :data:`KIND_TO_ROOT_CAUSE`, scored by the
-       rule's own confidence.
+    1. Run the five deterministic classifier rules over the window. Each
+       fired rule maps to a candidate root cause via
+       :data:`KIND_TO_ROOT_CAUSE`, scored by the rule's own confidence.
     2. Apply cross-signal correlation bonuses — e.g. concurrent lag *and*
        leader churn nudges ``network_partition`` above a plain
        ``slow_follower_disk``; lag with no churn reinforces the disk story.
@@ -328,7 +328,7 @@ class RetrievalAugmentedDiagnoser:
                 strategy="retrieval_augmented",
             )
         except Exception:
-            # Graceful fallback — same contract as the M8 drafter.
+            # Graceful fallback — same contract as the postmortem drafter.
             return DiagnosisResult(
                 hypotheses=baseline_result.hypotheses,
                 similar_incident=baseline_result.similar_incident,
@@ -475,8 +475,8 @@ def window_from_anomaly_source(anomaly: Anomaly, source: TelemetrySource,
 
     The drafter holds a :class:`TelemetrySource` + an :class:`Anomaly` but not
     the original window. We rebuild a window centred on ``anomaly.observed_at``
-    by pulling events + the cluster-state metrics the M6 rules read, so the
-    heuristic diagnoser scores on the same signals the classifier did.
+    by pulling events + the cluster-state metrics the classifier rules read,
+    so the heuristic diagnoser scores on the same signals the classifier did.
     """
     from datetime import timedelta
 
@@ -498,7 +498,7 @@ def window_from_anomaly_source(anomaly: Anomaly, source: TelemetrySource,
     return window
 
 
-# The cluster-state metrics the M6 rules + cross-signal correlation read.
+# The cluster-state metrics the classifier rules + cross-signal correlation read.
 _DIAGNOSIS_METRIC_NAMES: tuple[str, ...] = (
     "aegis_raft_log_lag",
     "aegis_raft_is_leader",

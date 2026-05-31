@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * Backs the headline M1 guarantee: <em>kill the leader and the surviving cluster
+ * Backs the headline Raft core guarantee: <em>kill the leader and the surviving cluster
  * re-elects a new leader and keeps serving</em>.
  *
  * <p>Lives apart from {@link RaftClusterIntegrationTest} so the Surefire
@@ -41,7 +41,7 @@ import static org.awaitility.Awaitility.await;
  *       assuming a fixed re-election time.</li>
  * </ul>
  *
- * <p>The README/spec demo target is "re-election &lt; 10s" (across 5 separate JVMs in
+ * <p>The demo target is "re-election &lt; 10s" (across 5 separate JVMs in
  * docker-compose). This in-process test asserts the weaker but still meaningful bound
  * of &lt; 30s: its job is to <i>reliably prove re-election happens and is correct</i>,
  * not to benchmark the demo latency. In practice it completes in a few seconds.</p>

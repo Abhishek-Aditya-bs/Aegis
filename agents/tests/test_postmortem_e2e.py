@@ -1,9 +1,9 @@
 """End-to-end: trace fixture → classifier → drafter → GitHub Issue dry-run.
 
 Hits all four bounded tools (via gather), the deterministic template
-strategy, and the dry-run issue publisher in one pass. This is the M8
-spec contract — given a canned incident the drafter produces a postmortem
-with the required sections.
+strategy, and the dry-run issue publisher in one pass. This is the
+postmortem-drafter contract — given a canned incident the drafter produces a
+postmortem with the required sections.
 """
 from __future__ import annotations
 
@@ -75,8 +75,8 @@ def test_critical_cascade_postmortem_references_evidence():
 
 
 def test_root_cause_section_leads_with_ranked_hypothesis():
-    """M13: the Root Cause section must lead with the ranked causal hypothesis
-    + the cited most-similar past incident, before the prose narrative."""
+    """The Root Cause section must lead with the ranked causal hypothesis + the
+    cited most-similar past incident, before the prose narrative."""
     fixture = FIXTURE_DIR / "slow_follower.json"
     trace = Trace.from_dict(json.loads(fixture.read_text()))
     anomaly = replay_trace(trace)

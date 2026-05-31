@@ -122,8 +122,8 @@ public final class KvClient implements AutoCloseable {
 
     /**
      * Like {@link #watch} but transparently reconnects if the current endpoint
-     * dies. Events delivered around a reconnect may be duplicated; until M5's
-     * resumable watches land, the consumer should be idempotent on event
+     * dies. Events delivered around a reconnect may be duplicated; since the
+     * watch is not resumable, the consumer should be idempotent on event
      * application.
      */
     public WatchHandle resilientWatch(String keyPrefix, Consumer<KvEvent> onEvent) {

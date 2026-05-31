@@ -1,4 +1,4 @@
-"""M6 — anomaly classifier.
+"""Deterministic anomaly classifier (no LLM in the decision path).
 
 Public surface:
 

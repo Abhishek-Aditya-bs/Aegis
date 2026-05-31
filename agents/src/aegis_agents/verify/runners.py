@@ -1,5 +1,5 @@
 """Sandbox runners — replay a chaos trace under a given config and capture
-telemetry (M11).
+telemetry.
 
 A :class:`SandboxRunner` answers one question: *if the cluster ran ``config``
 and we replayed ``trace``, what telemetry would we observe?* The verifier calls

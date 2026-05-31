@@ -1,11 +1,11 @@
-// AEGIS M10 — dashboard backend.
+// AEGIS dashboard backend.
 //
 // Tiny Express server that:
 //   1. Serves the static UI from ./public.
 //   2. Aggregates `/cluster/status` from every node into a single endpoint.
 //   3. Tails the Redis Streams telemetry feed via Server-Sent Events.
-//   4. Tails the M9 chaos events.jsonl file for timeline overlays.
-//   5. Proxies the M6 classifier output (re-runs the classifier on demand
+//   4. Tails the chaos harness events.jsonl file for timeline overlays.
+//   5. Proxies the anomaly classifier output (re-runs the classifier on demand
 //      against the latest window from Redis + Prometheus).
 //
 // Designed to be brought up alongside an existing AEGIS cluster:
@@ -15,7 +15,7 @@
 //   cd dashboard && npm install && npm start    # http://localhost:4400
 //
 // The dashboard is operator-facing; it does not touch any data-plane
-// surface. Read-only consumer of the M5 telemetry plus the chaos log.
+// surface. Read-only consumer of the telemetry pipeline plus the chaos log.
 
 const fs = require('fs');
 const path = require('path');
@@ -87,7 +87,7 @@ app.get('/api/chaos', (_req, res) => {
 });
 
 // ---- /api/telemetry/stream (SSE) -------------------------------------------
-// Server-sent events tailing the Redis Streams feed produced by M5.
+// Server-sent events tailing the Redis Streams feed produced by the telemetry pipeline.
 app.get('/api/telemetry/stream', async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');

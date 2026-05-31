@@ -1,21 +1,21 @@
-"""Labelled incident corpus — the seed for M13's evaluation and the
-``ConsensusOps-Bench`` benchmark.
+"""Labelled incident corpus — the seed for root-cause diagnosis evaluation
+and the ``ConsensusOps-Bench`` benchmark.
 
 Each corpus entry is a self-contained JSON document with the *same* shape
-as the M9 chaos traces (``observed_at`` / ``window_seconds`` / ``events`` /
+as the chaos traces (``observed_at`` / ``window_seconds`` / ``events`` /
 ``metrics``) plus a **ground-truth root-cause label** that the diagnoser is
 scored against.
 
 Why a separate root-cause taxonomy (not just the classifier ``kind``)
 -------------------------------------------------------------------
-The M6 classifier answers *"what anomaly signal fired?"* (``slow_follower``,
-``split_brain_risk`` …). M13 answers the harder operational question
-*"what actually caused it?"* — the thing an SRE writes in the Root Cause
-section of a postmortem. A single classifier kind can map to several root
-causes (a lagging follower may be a slow disk, a saturated link, or a GC
-pause), and a single root cause can light up several classifier signals (a
-network partition shows up as split-brain *and* election churn). So the
-corpus labels root causes, not anomaly kinds.
+The deterministic classifier answers *"what anomaly signal fired?"*
+(``slow_follower``, ``split_brain_risk`` …). Root-cause diagnosis answers
+the harder operational question *"what actually caused it?"* — the thing an
+SRE writes in the Root Cause section of a postmortem. A single classifier
+kind can map to several root causes (a lagging follower may be a slow disk,
+a saturated link, or a GC pause), and a single root cause can light up
+several classifier signals (a network partition shows up as split-brain
+*and* election churn). So the corpus labels root causes, not anomaly kinds.
 
 ROOT_CAUSES
 -----------
@@ -39,7 +39,7 @@ Schema (one JSON object per ``*.json`` file in the corpus dir)
     {
       "id":            "slow_follower_disk-0003",   # unique, stable
       "root_cause":    "slow_follower_disk",        # ground-truth label (REQUIRED)
-      "classifier_label": "slow_follower",          # the kind M6 should fire (informational)
+      "classifier_label": "slow_follower",          # the kind the classifier should fire (informational)
       "severity":      "warning" | "critical" | "info",
       "synthetic":     true,                         # generated vs. hand-authored fixture
       "notes":         "free-text provenance",
@@ -144,7 +144,7 @@ class IncidentRecord:
         }
 
     def to_trace_dict(self) -> dict[str, Any]:
-        """Project to the M9/replay trace shape (``label`` = classifier kind).
+        """Project to the chaos/replay trace shape (``label`` = classifier kind).
 
         Lets a corpus entry be fed straight into
         :meth:`aegis_agents.classifier.replay.Trace.from_dict`.

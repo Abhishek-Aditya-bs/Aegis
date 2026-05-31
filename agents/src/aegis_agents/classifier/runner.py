@@ -14,7 +14,7 @@ Each tick (every ``--window-seconds``) the runner:
 3. Runs :class:`ClassifierGraph`.
 4. Emits the resulting Anomaly as one-line JSON to stdout.
 
-This is the surface M7 (proposer) and M10 (dashboard) read from.
+This is the surface the config proposer and the dashboard read from.
 """
 from __future__ import annotations
 

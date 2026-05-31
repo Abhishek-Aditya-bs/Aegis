@@ -4,7 +4,7 @@ The drafter must work in three modes:
 
 1. **Online.** Tail Redis Streams + scrape Prometheus history. This is what
    the live demo uses.
-2. **Replay.** Load a canned trace file (the same format M9's chaos harness
+2. **Replay.** Load a canned trace file (the same format the chaos harness
    writes) and answer queries from it. Tests + the offline drafting flow
    share this path.
 3. **Hybrid.** Replay events from a file but augment with a cached

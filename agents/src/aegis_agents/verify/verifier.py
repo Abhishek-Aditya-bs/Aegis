@@ -1,6 +1,6 @@
-"""Counterfactual verification — propose *and prove* (M11).
+"""Counterfactual verification — propose *and prove*.
 
-:func:`verify_proposal` is the headline: before M7 opens a PR for a
+:func:`verify_proposal` is the headline: before the proposer opens a PR for a
 (safety-passed) config patch, replay the *exact* chaos trace that triggered the
 anomaly under both the current config and the proposed config, capture the same
 telemetry, compute a per-metric before/after delta, and decide whether the
@@ -10,8 +10,7 @@ off as a win.
 
 The :class:`VerificationReport` it returns clearly labels its data **source**
 (``measured (docker sandbox)`` vs ``recorded/estimated``) so modeled numbers are
-never presented as real cluster measurements. Honesty is load-bearing for the
-paper.
+never presented as real cluster measurements.
 
 Improvement decision rule
 --------------------------
@@ -187,7 +186,7 @@ def verify_proposal(
 
     ``resulting_config_before`` is the deployed config; ``resulting_config_after``
     is the deployed config with the proposed patch applied (the same *resulting
-    full config* the M12 safety validator already approved). The ``runner``
+    full config* the safety validator already approved). The ``runner``
     replays the chaos trace under each and hands back telemetry captures.
     """
     before_result: CaptureResult = runner.run(resulting_config_before, trace)

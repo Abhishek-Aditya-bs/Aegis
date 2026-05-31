@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * End-to-end test of M2: a real 3-node Ratis cluster with {@link LockStateMachine}.
+ * End-to-end test of the lock and lease service: a real 3-node Ratis cluster with {@link LockStateMachine}.
  * Drives the state machine through the Raft client (writes) and Raft read-only
  * path (reads), and verifies linearizable behavior under contention.
  */

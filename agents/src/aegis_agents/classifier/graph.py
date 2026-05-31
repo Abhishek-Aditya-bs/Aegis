@@ -7,10 +7,10 @@ The pipeline is:
 We use LangGraph not because we need branching control flow today, but
 because:
 
-1. M8 (postmortem drafter) will reuse parts of this graph and benefits
-   from a uniform orchestration substrate.
-2. Adding an LLM-augmented summary node later (M6 → M8 boundary) is a
-   single ``add_node`` away.
+1. The postmortem drafter reuses parts of this graph and benefits from a
+   uniform orchestration substrate.
+2. Adding an LLM-augmented summary node later, on the boundary between
+   classification and postmortem drafting, is a single ``add_node`` away.
 
 If LangGraph isn't importable the module falls back to a hand-rolled
 linear pipeline so unit tests stay green on minimal CI installs.

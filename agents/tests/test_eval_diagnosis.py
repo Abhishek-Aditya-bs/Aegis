@@ -1,4 +1,4 @@
-"""Tests for the M13 evaluation harness over the labelled incident corpus.
+"""Tests for the evaluation harness over the labelled incident corpus.
 
 Asserts the corpus loads + is fully labelled, and that the deterministic
 baseline diagnoser clears a justified aggregate accuracy bar in CI (with

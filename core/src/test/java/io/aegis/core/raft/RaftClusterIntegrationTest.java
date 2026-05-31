@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * End-to-end test of M1: stands up a real 3-node Ratis cluster in-process,
+ * End-to-end test of the Raft core service: stands up a real 3-node Ratis cluster in-process,
  * submits commands to a {@link CounterStateMachine}, verifies replication and
  * failover.
  */

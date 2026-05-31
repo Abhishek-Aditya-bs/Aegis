@@ -13,11 +13,11 @@ import java.util.Map;
 
 /**
  * Lightweight read-only HTTP surface for inspecting cluster state.
- * Mirrors the data the dashboard (M10) and chaos harness (M9) will consume.
+ * Mirrors the data the dashboard and chaos harness consume.
  *
  * <p>{@link CrossOrigin} is wide-open by design — these endpoints are
  * read-only and only useful when paired with a running cluster on the
- * operator's own machine. Browser-side dashboards (M10) need it to hit
+ * operator's own machine. Browser-side dashboards need it to hit
  * each node directly without a proxy.</p>
  */
 @RestController

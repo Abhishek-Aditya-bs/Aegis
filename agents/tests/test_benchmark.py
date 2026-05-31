@@ -8,13 +8,14 @@ custom diagnoser) is accepted and scored.
 Justified thresholds
 ---------------------
 - **Classification accuracy >= 0.85.** The corpus's ``classifier_label`` is the
-  M6 kind each synthetic incident is *engineered* to make separable, so the
-  deterministic M6 classifier should sit well above chance (1/6 ~= 0.17). The
-  harness currently prints 1.000; 0.85 leaves headroom for a future, fuzzier
+  anomaly kind each synthetic incident is *engineered* to make separable, so the
+  deterministic anomaly classifier should sit well above chance (1/6 ~= 0.17).
+  The harness currently prints 1.000; 0.85 leaves headroom for a future, fuzzier
   corpus entry without silently rotting.
-- **Root-cause top-1 >= 0.85, top-k >= top-1.** Same corpus, scored by M13's
-  heuristic baseline (prints ~0.970 top-1 / 1.000 top-3). top-k is a superset
-  of top-1 correctness, so it can never be worse.
+- **Root-cause top-1 >= 0.85, top-k >= top-1.** Same corpus, scored by the
+  retrieval-augmented diagnoser's heuristic baseline (prints ~0.970 top-1 /
+  1.000 top-3). top-k is a superset of top-1 correctness, so it can never be
+  worse.
 """
 from __future__ import annotations
 

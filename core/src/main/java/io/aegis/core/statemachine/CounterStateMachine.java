@@ -14,7 +14,7 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Demo state machine for M1: a replicated counter.
+ * Demo state machine: a replicated counter.
  *
  * <p>Payload format: an 8-byte big-endian long {@code delta} added to the counter
  * on apply. Query payload is ignored; query returns the current counter as an

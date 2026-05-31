@@ -1,4 +1,4 @@
-"""Static consensus-safety validator — the M12 safety envelope.
+"""Static consensus-safety validator — the safety envelope.
 
 This module is the **teeth** on the AEGIS safety thesis. The agent is safe not
 because it *behaves*, but because unsafe configs are *structurally impossible*

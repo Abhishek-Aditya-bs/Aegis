@@ -1,7 +1,7 @@
 """End-to-end: classifier output → proposer dry-run.
 
-Covers the M7 contract — "Given a canned anomaly, agent opens a real PR
-(against a test repo)..." — using the dry-run path so the test stays
+Covers the config-proposer contract — given a canned anomaly, the agent opens a
+real PR (against a test repo) — using the dry-run path so the test stays
 hermetic. The GitHub publisher tests cover the publish path against a fake.
 """
 from __future__ import annotations

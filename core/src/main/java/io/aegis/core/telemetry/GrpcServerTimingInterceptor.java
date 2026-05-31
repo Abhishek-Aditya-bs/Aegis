@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Records {@code aegis.client.request} as a Micrometer {@link Timer} with the
  * gRPC method name + outcome status as tags. Configures p50/p90/p99
- * percentiles so Prometheus exports them as quantile labels — the spec's
- * {@code client_request_p99_ms} contract is satisfied by
+ * percentiles so Prometheus exports them as quantile labels — the
+ * {@code client_request_p99_ms} latency contract is satisfied by
  * {@code aegis_client_request_seconds{quantile="0.99",method="...",status="OK"}}.
  *
  * <p>Install on any {@code BindableService} server: see

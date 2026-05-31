@@ -1,7 +1,7 @@
 """Replay every fixture trace through the classifier and verify accuracy.
 
-This is the M6 "done" criterion: replay test on canned traces gives
-the right anomaly kind with >90% accuracy.
+Replaying canned traces through the deterministic anomaly classifier must
+yield the right anomaly kind with >90% accuracy.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def test_individual_trace_classifies_correctly(fixture: Path):
 
 
 def test_overall_accuracy_exceeds_90_percent():
-    """The spec's M6 success bar — independent assertion across all fixtures."""
+    """The classifier's accuracy bar — independent assertion across all fixtures."""
     fixtures = _all_fixtures()
     assert fixtures, "no fixtures found"
 

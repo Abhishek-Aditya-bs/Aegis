@@ -1,8 +1,8 @@
-"""M11 — Counterfactual Config Verification ("propose *and prove*").
+"""Counterfactual Config Verification ("propose *and prove*").
 
-Before M7 opens a PR for a (safety-passed) config patch, a verifier replays the
-*exact* chaos trace that triggered the anomaly under both the current config and
-the proposed config in a throwaway sandbox, captures the same telemetry the
+Before the proposer opens a PR for a (safety-passed) config patch, a verifier
+replays the *exact* chaos trace that triggered the anomaly under both the current
+config and the proposed config in a throwaway sandbox, captures the same telemetry the
 classifier consumes, computes a before/after delta on the target metric, and
 embeds the empirical result in the PR. If the proposed config does not improve
 the metric, the PR is opened as a **draft** / labelled ``no-improvement`` rather

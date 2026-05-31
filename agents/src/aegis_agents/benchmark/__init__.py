@@ -1,9 +1,9 @@
 """ConsensusOps-Bench — a reusable benchmark for coordination-service ops agents.
 
-ConsensusOps-Bench is the free byproduct of M13's labelled incident corpus
-(see ``spec.md`` §6b). It scores two distinct capabilities of an ops agent for
-a Raft-based coordination service, on the *same* labelled corpus
-(``agents/incidents/``):
+ConsensusOps-Bench reuses the labelled incident corpus that powers the
+retrieval-augmented root-cause diagnoser. It scores two distinct capabilities
+of an ops agent for a Raft-based coordination service, on the *same* labelled
+corpus (``agents/incidents/``):
 
 1. **Anomaly classification accuracy** — does the agent's classifier fire the
    right anomaly *kind* (``slow_follower`` / ``split_brain_risk`` / …) for each
@@ -11,11 +11,11 @@ a Raft-based coordination service, on the *same* labelled corpus
 2. **Root-cause accuracy** — does the agent's diagnoser put the right *root
    cause* (``slow_follower_disk`` / ``network_partition`` / …) at top-1, and
    within top-k? Scored against each incident's ``root_cause`` ground truth,
-   reusing M13's :func:`~aegis_agents.postmortem.eval_diagnosis.evaluate`.
+   reusing :func:`~aegis_agents.postmortem.eval_diagnosis.evaluate`.
 
-The built-in baseline is AEGIS's own deterministic stack: the M6
+The built-in baseline is AEGIS's own deterministic stack: the
 :class:`~aegis_agents.classifier.graph.ClassifierGraph` for classification and
-the M13 :class:`~aegis_agents.postmortem.diagnosis.HeuristicDiagnoser` for
+the :class:`~aegis_agents.postmortem.diagnosis.HeuristicDiagnoser` for
 root-cause. Both run fully offline (no API key, no network), so the printed
 scorecard is a real, reproducible number — not a fabricated LLM claim.
 

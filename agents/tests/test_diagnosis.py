@@ -1,4 +1,4 @@
-"""Tests for the deterministic heuristic root-cause diagnoser (M13 baseline).
+"""Tests for the deterministic heuristic root-cause diagnoser baseline.
 
 The :class:`HeuristicDiagnoser` must, given an incident's telemetry, return a
 *ranked* list of candidate root causes whose top-1 matches the ground-truth
@@ -26,7 +26,7 @@ from aegis_agents.postmortem.telemetry_source import CannedTelemetrySource
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
 
 
-# Clear fixtures → expected root cause (the unambiguous ones the spec lists).
+# Clear fixtures → expected root cause (the unambiguous, single-cause ones).
 FIXTURE_EXPECTED = {
     "slow_follower": "slow_follower_disk",
     "election_churn": "election_storm",
@@ -78,7 +78,8 @@ def test_evidence_is_populated_for_anomalous_fixtures():
         top = result.top
         assert top is not None
         assert top.evidence, f"{stem}: top hypothesis has no evidence"
-        # The evidence must cite the M6 rule that fired (provenance, not vibes).
+        # The evidence must cite the classifier rule that fired (provenance,
+        # not vibes); that rule is recorded under the "M6 rule" tag.
         assert any("M6 rule" in e for e in top.evidence), (
             f"{stem}: evidence does not cite the M6 rule: {top.evidence}")
 

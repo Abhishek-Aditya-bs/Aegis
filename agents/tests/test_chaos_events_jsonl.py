@@ -1,4 +1,4 @@
-"""Validate that the M9 chaos scripts produce parseable events.jsonl.
+"""Validate that the chaos harness fault-injector scripts produce parseable events.jsonl.
 
 We don't run the scripts here (that requires a live cluster and docker
 permissions). Instead we exercise the lib.sh JSON encoder through bash

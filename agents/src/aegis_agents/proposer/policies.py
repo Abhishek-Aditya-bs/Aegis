@@ -50,7 +50,7 @@ def decide_policy(anomaly: Anomaly, current: dict[str, Any]) -> PolicyDecision:
 
 # ---------------------------------------------------------------- per-anomaly handlers
 
-# Raft liveness needs election-timeout >> heartbeat. We mirror the M12 safety
+# Raft liveness needs election-timeout >> heartbeat. We mirror the safety
 # envelope's conservative floor (election-min >= K*heartbeat, K=3) right here in
 # the policy so the proposer stays *inside* the envelope by construction: when
 # we raise the heartbeat we proportionally widen the election timeout to keep

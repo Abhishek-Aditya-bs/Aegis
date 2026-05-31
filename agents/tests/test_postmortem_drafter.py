@@ -12,7 +12,7 @@ def test_gather_returns_evidence_dict_with_all_keys():
     a = mk_anomaly(kind="slow_follower",
                    evidence={"follower": "node3", "max_lag": 420})
     evidence = drafter.gather(a)
-    # M13 adds the ranked-diagnosis block alongside the original four tool outputs.
+    # The ranked-diagnosis block sits alongside the original four tool outputs.
     assert set(evidence.keys()) == {"timeline", "term_history",
                                       "primary_metric", "similar_past_incidents",
                                       "diagnosis"}

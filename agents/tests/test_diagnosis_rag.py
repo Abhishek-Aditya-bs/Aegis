@@ -1,4 +1,4 @@
-"""Tests for the retrieval-augmented (LLM) root-cause diagnoser (M13).
+"""Tests for the retrieval-augmented (RAG) root-cause diagnoser.
 
 :class:`RetrievalAugmentedDiagnoser` retrieves top-k similar past incidents
 and asks Claude to rank the hypotheses. These tests never touch the network

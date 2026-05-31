@@ -1,4 +1,4 @@
-"""M11 metric extraction against the real chaos fixtures.
+"""Counterfactual-verifier metric extraction against the real chaos fixtures.
 
 The verifier's whole credibility rests on extracting the *same* numbers the
 classifier reasons over, so we assert these against the canonical fixtures the

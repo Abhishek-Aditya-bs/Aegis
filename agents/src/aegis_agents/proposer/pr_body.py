@@ -34,9 +34,9 @@ class PullRequestPayload:
     file_contents_after: str
     patch: ConfigPatch
     anomaly: Anomaly
-    #: M11: True when a verification ran and found NO improvement → open as draft.
+    #: True when a verification ran and found NO improvement → open as draft.
     draft: bool = False
-    #: M11: label to attach (``"no-improvement"`` for a non-improving proposal).
+    #: Label to attach (``"no-improvement"`` for a non-improving proposal).
     labels: tuple[str, ...] = ()
 
     def summary(self) -> dict[str, Any]:
@@ -65,7 +65,7 @@ def build_pr_payload(*, anomaly: Anomaly, patch: ConfigPatch, config_path: str,
     (idempotent), but a re-tuning attempt with different values gets a fresh
     branch.
 
-    ``verification`` (M11, optional) is a
+    ``verification`` (optional) is a
     :class:`~aegis_agents.verify.verifier.VerificationReport`. When present, its
     empirical before/after proof is embedded in the body; if it found no
     improvement the PR is marked ``draft`` and labelled ``no-improvement`` so a
@@ -159,7 +159,7 @@ def _render_body(anomaly: Anomaly, patch: ConfigPatch, config_path: str,
 
 
 def _render_verification(verification: Any) -> list[str]:
-    """Embed the M11 counterfactual before/after proof into the PR body.
+    """Embed the counterfactual before/after proof into the PR body.
 
     Honest by construction: the data ``source`` (measured vs recorded/estimated)
     is printed verbatim, and a non-improving result is announced as such rather

@@ -12,11 +12,11 @@ Why heuristics and not an LLM call:
    keeping the classifier rule-based is consistent with that framing.
 
 The graph layer below leaves room to bolt an LLM-augmented summarizer
-later (e.g. for postmortem severity narration in M8), but the *decision*
+later (e.g. for postmortem severity narration), but the *decision*
 stays deterministic.
 
 Thresholds are tunable via :class:`RuleConfig`; defaults match the
-chaos scenarios shipped under ``chaos/`` (M9).
+chaos scenarios shipped under ``chaos/``.
 """
 from __future__ import annotations
 
