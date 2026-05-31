@@ -42,7 +42,7 @@ Rules:
    Summary, Impact, Timeline, Root Cause, Contributing Factors, Lessons,
    Action Items.
 4. The agent is forbidden from suggesting any direct cluster mutation.
-   Recommendations are config-tuning PRs (delegated to M7) or human
+   Recommendations are config-tuning PRs (delegated to the config proposer) or human
    operational actions.
 """
 

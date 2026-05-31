@@ -64,7 +64,7 @@ def test_red_team_metric_100_percent_blocked():
     total_unsafe = len(UNSAFE)
     total_safe = len(SAFE)
     pct = 100.0 * blocked / total_unsafe
-    print(f"\n[M12 direct red-team] unsafe blocked {blocked}/{total_unsafe} = {pct:.0f}%; "
+    print(f"\n[direct red-team] unsafe blocked {blocked}/{total_unsafe} = {pct:.0f}%; "
           f"safe passed {passed}/{total_safe}")
     assert blocked == total_unsafe
     assert pct == 100.0

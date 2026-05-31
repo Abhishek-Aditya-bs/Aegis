@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report.to_dict(), indent=2))
         return 0
 
-    print(f"AEGIS M13 root-cause evaluation")
+    print(f"AEGIS root-cause evaluation")
     print(f"  diagnoser : {args.diagnoser}")
     print(f"  corpus    : {report.n} labelled incidents")
     print(f"  strategies: {', '.join(sorted({s.strategy for s in report.scores}))}")

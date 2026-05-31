@@ -72,11 +72,11 @@ def _run_verifier(verifier: "Verifier | None", anomaly: Anomaly,
     try:
         report = verifier.verify(anomaly, config_before, config_after)
     except Exception as exc:  # pragma: no cover - defensive; verifier owns its errors
-        _log.warning("M11 verification failed for kind=%s: %s; opening PR unverified.",
+        _log.warning("Counterfactual verification failed for kind=%s: %s; opening PR unverified.",
                      anomaly.kind, exc)
         return None
     if report is not None:
-        _log.info("M11 verification for kind=%s: improved=%s source=%s",
+        _log.info("Counterfactual verification for kind=%s: improved=%s source=%s",
                   anomaly.kind, getattr(report, "improved", None),
                   getattr(report, "source", None))
     return report
@@ -97,7 +97,7 @@ class ProposerResult:
 def _log_block(anomaly: Anomaly, verdict: SafetyVerdict) -> None:
     """Log each violated safety rule for the blocked proposal."""
     _log.warning(
-        "M12 safety envelope BLOCKED proposal for anomaly kind=%s severity=%s: %d violation(s)",
+        "Safety envelope BLOCKED proposal for anomaly kind=%s severity=%s: %d violation(s)",
         anomaly.kind, anomaly.severity, len(verdict.violations),
     )
     for v in verdict.violations:
@@ -116,7 +116,7 @@ def _blocked_result(verdict: SafetyVerdict) -> ProposerResult:
     return ProposerResult(
         status=BLOCKED_UNSAFE,
         payload=None,
-        message=f"Blocked by M12 safety envelope: {summary}",
+        message=f"Blocked by safety envelope: {summary}",
         violations=list(verdict.violations),
     )
 

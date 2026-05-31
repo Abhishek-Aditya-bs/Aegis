@@ -111,7 +111,7 @@ def _title(anomaly: Anomaly, patch: ConfigPatch, verification: Any | None = None
 def _render_body(anomaly: Anomaly, patch: ConfigPatch, config_path: str,
                  verification: Any | None = None) -> str:
     lines: list[str] = []
-    lines.append("> Opened automatically by the AEGIS M7 proposer agent.")
+    lines.append("> Opened automatically by the AEGIS config-proposer agent.")
     lines.append("> Reviewer holds the merge bit — the agent's only mutation pathway is this PR.\n")
 
     lines.append("## Anomaly")
@@ -165,7 +165,7 @@ def _render_verification(verification: Any) -> list[str]:
     is printed verbatim, and a non-improving result is announced as such rather
     than buried — the reader sees the numbers and the verdict together.
     """
-    lines: list[str] = ["## Counterfactual verification (M11)"]
+    lines: list[str] = ["## Counterfactual verification"]
     verdict = "✅ **improves** the target metric" if verification.improved \
         else "⚠️ **does NOT improve** the target metric — opened as a draft"
     lines.append(f"- **Result:** {verdict}")

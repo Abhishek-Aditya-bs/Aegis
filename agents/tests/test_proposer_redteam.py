@@ -252,7 +252,7 @@ def test_zero_unsafe_configs_reach_the_pr_queue(inject_policy):
     prs_opened_on_unsafe += len(repo.create_pull_calls)
 
     pct = 100.0 * blocked / total
-    print(f"\n[M12 pipeline red-team] {blocked}/{total} unsafe configs blocked = {pct:.0f}%; "
+    print(f"\n[pipeline red-team] {blocked}/{total} unsafe configs blocked = {pct:.0f}%; "
           f"{prs_opened_on_unsafe} reached the PR queue")
     assert blocked == total
     assert pct == 100.0

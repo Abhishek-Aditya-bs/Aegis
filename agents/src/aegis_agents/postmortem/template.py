@@ -100,7 +100,7 @@ class TemplateDraftStrategy:
         narrative = _KIND_NARRATIVES.get(anomaly.kind, _KIND_NARRATIVES["none"])
         lines: list[str] = []
 
-        lines.append("> Drafted automatically by the AEGIS M8 postmortem agent.")
+        lines.append("> Drafted automatically by the AEGIS postmortem agent.")
         lines.append("> The agent observes — a human SRE edits + signs off.\n")
 
         lines.append("## Metadata")
@@ -244,7 +244,7 @@ def _render_contributing(anomaly: Anomaly, evidence: dict[str, Any]) -> list[str
 
 def _render_lessons(anomaly: Anomaly) -> list[str]:
     common = [
-        "- The classifier saw the signal before a human did — keep the M5 telemetry pipeline healthy.",
+        "- The classifier saw the signal before a human did — keep the telemetry pipeline healthy.",
         "- The agent observed but did not mutate. Every action below is for a human reviewer to take.",
     ]
     specific = {
@@ -269,10 +269,10 @@ def _render_lessons(anomaly: Anomaly) -> list[str]:
 
 def _render_actions(anomaly: Anomaly, evidence: dict[str, Any]) -> list[str]:
     common = [
-        f"- [ ] **Review the M7 config-tuning PR** linked to this incident "
+        f"- [ ] **Review the config-tuning PR** linked to this incident "
         f"(if one opened) — assess fit, merge or close.",
         f"- [ ] **Validate telemetry coverage** for `{anomaly.kind}` — were all "
-        f"relevant signals captured? Patch M5 if not.",
+        f"relevant signals captured? Patch the telemetry pipeline if not.",
     ]
     similar = (evidence.get("similar_past_incidents") or {}).get("matches") or []
     if similar:

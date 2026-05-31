@@ -79,9 +79,9 @@ def test_evidence_is_populated_for_anomalous_fixtures():
         assert top is not None
         assert top.evidence, f"{stem}: top hypothesis has no evidence"
         # The evidence must cite the classifier rule that fired (provenance,
-        # not vibes); that rule is recorded under the "M6 rule" tag.
-        assert any("M6 rule" in e for e in top.evidence), (
-            f"{stem}: evidence does not cite the M6 rule: {top.evidence}")
+        # not vibes); that rule is recorded under the "classifier rule" tag.
+        assert any("classifier rule" in e for e in top.evidence), (
+            f"{stem}: evidence does not cite the classifier rule: {top.evidence}")
 
 
 def test_retrieval_surfaces_a_plausible_similar_incident():

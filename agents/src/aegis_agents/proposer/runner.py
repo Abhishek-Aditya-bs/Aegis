@@ -38,7 +38,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--input", type=Path, default=None, help="Read Anomaly JSON from FILE instead of stdin.")
     # Counterfactual verification (opt-in). Default off keeps the flow as-is.
     p.add_argument("--verify", action="store_true",
-                   help="Enable M11 counterfactual verification (shortcut for --verify-mode recorded).")
+                   help="Enable counterfactual verification (shortcut for --verify-mode recorded).")
     p.add_argument("--verify-mode", choices=["off", "docker", "recorded"], default="off",
                    help="off (default): no verification. docker: boot an ephemeral sandbox "
                         "and measure before/after. recorded: replay pre-recorded captures.")

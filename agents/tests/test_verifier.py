@@ -155,7 +155,7 @@ def test_improving_proposal_builds_a_normal_non_draft_pr():
     assert payload.labels == ()
     assert "no-improvement" not in payload.title.lower()
     # Body embeds the before/after proof.
-    assert "Counterfactual verification (M11)" in payload.body
+    assert "Counterfactual verification" in payload.body
     assert "22.0s" in payload.body and "4.0s" in payload.body
     assert "recorded/estimated" in payload.body  # honest source label
     assert "improves" in payload.body

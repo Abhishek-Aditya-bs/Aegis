@@ -532,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI glue
     import argparse
 
     p = argparse.ArgumentParser(prog="aegis-corpus",
-                                description="Regenerate the M13 labelled incident corpus.")
+                                description="Regenerate the labelled incident corpus.")
     p.add_argument("--out", type=Path, default=DEFAULT_CORPUS_DIR)
     p.add_argument("--fixtures", type=Path, default=_seed_fixture_dir())
     args = p.parse_args(argv)

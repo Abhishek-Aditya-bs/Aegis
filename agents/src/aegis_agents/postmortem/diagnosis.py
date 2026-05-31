@@ -152,7 +152,7 @@ class HeuristicDiagnoser:
         if not any(v > 0 for v in scores.values()):
             scores["healthy"] = 0.9
             evidence["healthy"].append(
-                "no M6 anomaly rule fired over the telemetry window")
+                "no anomaly rule fired over the telemetry window")
 
         hypotheses = self._rank(scores, evidence)
         return DiagnosisResult(
@@ -237,7 +237,7 @@ def _retrieve_similar(anomaly: Anomaly, source: TelemetrySource, *, limit: int) 
 
 
 def _rule_evidence(r: RuleResult) -> list[str]:
-    out = [f"M6 rule `{r.kind}` fired ({r.severity}, confidence={r.confidence:.2f})"]
+    out = [f"classifier rule `{r.kind}` fired ({r.severity}, confidence={r.confidence:.2f})"]
     ev = r.evidence or {}
     if r.kind == "slow_follower":
         out.append(f"max follower lag = {ev.get('max_lag')} on `{ev.get('follower')}`")
@@ -365,7 +365,7 @@ def _diagnosis_user_message(anomaly: Anomaly, window: TelemetryWindow,
     telemetry = _summarise_window(window)
     return (
         "Diagnose the root cause of this incident.\n\n"
-        "## Anomaly (from the deterministic M6 classifier)\n"
+        "## Anomaly (from the deterministic anomaly classifier)\n"
         + json.dumps(anomaly.to_dict(), default=str, indent=2)
         + "\n\n## Telemetry summary\n"
         + json.dumps(telemetry, default=str, indent=2)
