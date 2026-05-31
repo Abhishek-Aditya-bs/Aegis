@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AEGIS · A reference manual for self-healing distributed coordination</title>
+<meta name="description" content="Self-healing distributed coordination. Raft-grade locks, leases, and config with an LLM in the control plane, never the data plane. Chaos in, postmortems out." />
+
+<meta property="og:title" content="AEGIS · Self-healing distributed coordination" />
+<meta property="og:description" content="The LLM lives in the control plane, never the data plane. Chaos in, postmortems out." />
+<meta property="og:type" content="website" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&family=Jersey+20&family=DotGothic16&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..600&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --paper: #f7f7f2;      /* warm paper */
+    --paper-2: #efeee6;    /* slightly darker panel */
+    --ink: #14140f;        /* near-black body */
+    --ink-2: #44443c;      /* muted ink */
+    --ink-3: #7a7a6f;      /* faint ink */
+    --blue: #1d3bff;       /* electric royal blue accent */
+    --blue-2: #1530cc;     /* darker blue (hover/strokes on light) */
+    --blue-pale: rgba(29,59,255,0.08);
+    --blue-paler: rgba(29,59,255,0.045);
+    --grid: rgba(29,59,255,0.07);
+    --grid-strong: rgba(29,59,255,0.13);
+  }
+
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Newsreader", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    font-size: 18px;
+    line-height: 1.6;
+  }
+
+  /* ── Graph-paper grid: fine 24px cells + heavier 120px major lines ── */
+  .paper-grid {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      linear-gradient(var(--grid-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
+    background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+    font-feature-settings: "ss01" on;
+  }
+  .pixel {
+    font-family: "Pixelify Sans", "JetBrains Mono", monospace;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  /* Hero / footer wordmark · crisp dot-matrix display font */
+  .wordmark {
+    font-family: "Silkscreen", "JetBrains Mono", monospace;
+    font-weight: 700;
+    letter-spacing: -0.18em;
+    word-spacing: -0.1em;
+    color: var(--blue);
+  }
+  /* Section headings · highly legible serif at weight 600 */
+  .section-head {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .serif { font-family: "Newsreader", Georgia, serif; }
+
+  /* kicker / mono technical label */
+  .kicker {
+    font-family: "JetBrains Mono", monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  .kicker-gray { color: var(--ink-3); }
+
+  a { color: var(--blue); text-decoration: none; }
+  a.u { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a.u:hover { color: var(--blue-2); text-decoration-thickness: 2px; }
+
+  /* ── Dotted divider band (row of small squares) ── */
+  .divider-band {
+    height: 14px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--blue) 0px, var(--blue) 4px,
+      transparent 4px, transparent 12px
+    );
+    background-size: 12px 4px;
+    background-repeat: repeat-x;
+    background-position: center;
+    opacity: 0.85;
+  }
+  .rule-dots {
+    height: 1px;
+    background-image: repeating-linear-gradient(90deg, var(--ink-3) 0 2px, transparent 2px 8px);
+    opacity: 0.55;
+  }
+
+  /* ── Figure frame: blueprint plate with rotated FIG label + bracket label ── */
+  .plate {
+    position: relative;
+    border: 1px solid var(--blue);
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      var(--paper);
+    background-size: 24px 24px, 24px 24px, auto;
+  }
+  .fig-tag {
+    position: absolute;
+    left: -13px;
+    top: 50%;
+    transform: translateY(-50%) rotate(180deg);
+    writing-mode: vertical-rl;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    font-weight: 700;
+    color: var(--blue);
+    background: var(--paper);
+    padding: 8px 1px;
+    text-transform: uppercase;
+  }
+  .fig-desc {
+    position: absolute;
+    right: -13px;
+    top: 50%;
+    transform: translateY(-50%);
+    writing-mode: vertical-rl;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    font-weight: 500;
+    color: var(--ink-3);
+    background: var(--paper);
+    padding: 8px 1px;
+    text-transform: uppercase;
+  }
+  @media (max-width: 640px) {
+    .fig-tag, .fig-desc { display: none; }
+  }
+
+  /* corner ticks on plates */
+  .plate::before, .plate::after {
+    content: "";
+    position: absolute;
+    width: 9px; height: 9px;
+    border: 1px solid var(--blue);
+  }
+  .plate::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+  .plate::after  { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+  /* SVG blueprint conventions */
+  .bp-stroke { stroke: var(--blue); fill: none; }
+  .bp-fill   { fill: var(--blue-pale); stroke: var(--blue); }
+  .bp-label  { font-family: "JetBrains Mono", monospace; fill: var(--blue); text-transform: uppercase; letter-spacing: 0.08em; }
+  .bp-label-ink { font-family: "JetBrains Mono", monospace; fill: var(--ink-2); letter-spacing: 0.05em; }
+  .bp-dash   { stroke-dasharray: 4 4; }
+  .bp-construct { stroke: var(--blue); stroke-dasharray: 2 4; opacity: 0.5; }
+  .pulse-dash { stroke-dasharray: 5 6; animation: marchdash 5s linear infinite; }
+  @keyframes marchdash { to { stroke-dashoffset: -88; } }
+
+  /* TOC dotted leaders */
+  .toc-row { display: flex; align-items: baseline; gap: 0; }
+  .toc-row .lead {
+    flex: 1;
+    border-bottom: 1px dotted var(--ink-3);
+    margin: 0 8px;
+    transform: translateY(-4px);
+    opacity: 0.7;
+  }
+
+  /* terminal block · deep blueprint ink */
+  .terminal {
+    border: 1px solid rgba(29,59,255,0.32);
+    background: #0c1326;
+    color: #e9e9df;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    box-shadow: 0 14px 38px -16px rgba(12,19,38,0.65), 0 0 0 1px rgba(29,59,255,0.05);
+  }
+  .terminal .t-bar {
+    border-bottom: 1px solid rgba(125,141,255,0.22);
+    color: #8b97c4;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 10px;
+  }
+  .t-cmd { color: #f2f3fb; }
+  .t-prompt { color: #5d76ff; }
+  .t-prompt-b { color: #8e9dff; }
+  .t-comment { color: #6b75a3; }
+  .t-ok { color: #57d98a; }
+
+  /* nav */
+  .nav-link { font-family: "JetBrains Mono", monospace; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-2); }
+  .nav-link:hover { color: var(--blue); }
+
+  .btn-blue {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600;
+    background: var(--blue); color: #fff;
+    padding: 11px 18px; border: 1px solid var(--blue);
+    transition: background .15s ease, transform .15s ease;
+  }
+  .btn-blue:hover { background: var(--blue-2); color: #fff; transform: translateY(-1px); }
+  .btn-line {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600;
+    color: var(--blue); background: transparent;
+    padding: 11px 18px; border: 1px solid var(--blue);
+    transition: background .15s ease;
+  }
+  .btn-line:hover { background: var(--blue-pale); }
+
+  /* small caps mono badge */
+  .badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 600;
+    border: 1px solid var(--blue); color: var(--blue);
+    padding: 3px 8px; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .drop {
+    float: left;
+    font-family: "Pixelify Sans", monospace;
+    font-size: 56px; line-height: 0.8; color: var(--blue);
+    padding: 4px 12px 0 0;
+  }
+  .lede b, .lede strong { color: var(--blue); font-weight: 600; }
+  .marker { background: linear-gradient(transparent 62%, var(--blue-pale) 62%); padding: 0 1px; }
+
+  ::selection { background: var(--blue); color: #fff; }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-thumb { background: var(--blue); }
+  ::-webkit-scrollbar-track { background: var(--paper-2); }
+
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] .q-mark { transform: rotate(45deg); }
+  .q-mark { transition: transform .15s ease; }
+</style>
+</head>
+<body>
+
+<!-- ───────────────────────────── NAV ───────────────────────────── -->
+<header class="sticky top-0 z-40 border-b border-[color:var(--blue)] bg-[color:var(--paper)]/92 backdrop-blur-sm">
+  <div class="max-w-6xl mx-auto px-5 h-12 flex items-center justify-between">
+    <a href="#top" class="flex items-center gap-3">
+      <span class="wordmark text-[16px]">AEGIS</span>
+      <span class="mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.18em] hidden sm:inline">/ ref. manual</span>
+    </a>
+    <nav class="hidden md:flex items-center gap-6">
+      <a href="#problem" class="nav-link">Problem</a>
+      <a href="#planes" class="nav-link">Two Planes</a>
+      <a href="#loop" class="nav-link">Closed Loop</a>
+      <a href="#contents" class="nav-link">Contents</a>
+      <a href="#quickstart" class="nav-link">Quickstart</a>
+      <a href="#eval" class="nav-link">Eval</a>
+    </nav>
+    <a href="https://github.com/abhishek-aditya/aegis" class="badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.47.11-3.06 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.77.11 3.06.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.07.78 2.16v3.2c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<!-- ───────────────────────────── MASTHEAD ───────────────────────────── -->
+<section id="top" class="max-w-6xl mx-auto px-5 pt-14 pb-8">
+  <div class="grid grid-cols-12 gap-8 items-end">
+    <div class="col-span-12 lg:col-span-7">
+      <div class="kicker mb-4">Fig. 0 · Coordination, self-healed</div>
+      <h1 class="wordmark leading-[0.92] text-[58px] sm:text-[92px] lg:text-[118px]">AEGIS</h1>
+    </div>
+    <div class="col-span-12 lg:col-span-5 lg:pb-3">
+      <p class="serif text-[22px] leading-snug text-[color:var(--ink)]">
+        A reference manual for <span class="text-[color:var(--blue)] italic">self-healing distributed coordination.</span>
+      </p>
+      <p class="mono text-[12px] mt-4 text-[color:var(--ink-2)] uppercase tracking-[0.1em] leading-relaxed">
+        Built &amp; illustrated by Abhishek Aditya.
+      </p>
+      <p class="mono text-[12px] mt-1 text-[color:var(--ink-3)] uppercase tracking-[0.1em]">
+        Ed. 0.1 · alpha · 2026
+      </p>
+    </div>
+  </div>
+
+  <!-- tagline strip -->
+  <div class="mt-8 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+    <span class="section-head text-[color:var(--ink)] text-[24px] sm:text-[28px] font-[600]">Chaos in, postmortems out.</span>
+    <span class="serif italic text-[18px] text-[color:var(--ink-2)]">
+      The LLM lives in the control plane, never the data plane.
+    </span>
+  </div>
+
+  <div class="mt-7 flex flex-wrap gap-3">
+    <a href="#quickstart" class="btn-blue">$ docker compose up</a>
+    <a href="#planes" class="btn-line">Read the design notes →</a>
+    <a href="https://github.com/abhishek-aditya/aegis" class="btn-line">View source ↗</a>
+  </div>
+</section>
+
+<div class="divider-band max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── ABSTRACT / PROBLEM ───────────────────────────── -->
+<section id="problem" class="max-w-6xl mx-auto px-5 py-14">
+  <div class="grid grid-cols-12 gap-10">
+    <div class="col-span-12 lg:col-span-4">
+      <div class="kicker mb-3">§ 01 · The Problem</div>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">
+        Coordination is the load-bearing wall of the cloud.
+      </h2>
+      <div class="mt-5 mono text-[11px] text-[color:var(--ink-3)] uppercase tracking-[0.14em] leading-relaxed">
+        Chubby · ZooKeeper<br/>etcd · Consul<br/>and the on-call rota behind them.
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-8 serif text-[color:var(--ink)] lede">
+      <p>
+        <span class="drop">E</span>very Kubernetes control loop, every Cassandra ring, every distributed
+        lock rests on a coordination service. They are battle-tested, yet operationally
+        <span class="marker">brutal</span>: split-brain incidents, lease starvation, slow-follower
+        cascades, and endless consensus-parameter tuning consume disproportionate on-call effort.
+        Postmortems lag the incidents that produced them.
+      </p>
+      <p class="mt-4 text-[color:var(--ink-2)]">
+        Recent proposals to inject LLM reasoning into the consensus <em>data plane</em> have been
+        rightly rejected by practitioners. Consensus protocols (Paxos, Raft, ZAB) rest on a few
+        narrow correctness invariants and are acutely sensitive to non-determinism. A non-deterministic
+        language model in the commit path breaks the guarantee that two replicas applying the same
+        log entry compute the same state. That guarantee <em>is</em> the safety.
+      </p>
+      <p class="mt-4">
+        <strong>The right place for an LLM agent is the control plane:</strong> observing,
+        recommending, and documenting, never deciding. AEGIS is the open-source artifact that
+        makes this argument concrete and testable.
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="rule-dots max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── FIG_001 · TWO PLANES ───────────────────────────── -->
+<section id="planes" class="max-w-6xl mx-auto px-5 py-14">
+  <div class="grid grid-cols-12 gap-10 items-start">
+    <div class="col-span-12 lg:col-span-4 lg:sticky lg:top-20">
+      <div class="kicker mb-3">§ 02 · How it works</div>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Two planes.<br/>One invariant.</h2>
+      <div class="serif text-[17px] text-[color:var(--ink-2)] mt-5 space-y-4">
+        <p>
+          The <span class="text-[color:var(--blue)]">data plane</span> is deterministic Raft:
+          Apache Ratis on Java 25, exposed over gRPC, with leader-stamped wall-clock time so that
+          TTL math is reproducible across replicas.
+        </p>
+        <p>
+          The <span class="text-[color:var(--blue)]">control plane</span> is an agentic Python
+          sidecar (LangGraph plus the Anthropic SDK) that observes telemetry, recommends config
+          changes as GitHub PRs, and drafts postmortems as GitHub Issues.
+        </p>
+        <p>
+          The two share a <em>telemetry</em> surface. They do not share a <em>mutation</em> surface.
+          A human holds every merge bit.
+        </p>
+      </div>
+      <div class="mt-6 mono text-[11px] uppercase tracking-[0.14em] text-[color:var(--ink-3)] leading-relaxed border-l-2 border-[color:var(--blue)] pl-4">
+        Data plane → Apache Ratis · Java 25<br/>
+        Control plane → Python · LangGraph · Anthropic SDK<br/>
+        Mutation path → GitHub PRs + Issues
+      </div>
+    </div>
+
+    <!-- FIG_001 plate -->
+    <div class="col-span-12 lg:col-span-8">
+      <figure class="plate px-5 sm:px-10 py-7">
+        <span class="fig-tag">Fig_001</span>
+        <span class="fig-desc">[ The two planes ]</span>
+        <svg viewBox="0 0 760 580" class="w-full h-auto" role="img" aria-labelledby="fig1title fig1desc">
+          <title id="fig1title">FIG_001 · The two planes of AEGIS</title>
+          <desc id="fig1desc">Top: the deterministic data plane, with gRPC clients feeding a row of five Apache Ratis Raft nodes with one elected leader, exposing locks, leases and a key-value store. A telemetry-only boundary separates it from the bottom control plane, where a Python agent opens GitHub pull requests and issues for a human reviewer. The LLM never crosses the boundary line.</desc>
+
+          <!-- ====== DATA PLANE label ====== -->
+          <text x="20" y="34" class="bp-label" font-size="13" font-weight="700">DATA PLANE · DETERMINISTIC · LLM-FREE</text>
+          <line x1="20" y1="44" x2="740" y2="44" class="bp-stroke bp-dash" stroke-width="1"/>
+
+          <!-- cluster caption · own band, above the node row -->
+          <text x="740" y="62" text-anchor="end" class="bp-label" font-size="9">APACHE RATIS · JAVA 25 · 5 NODES</text>
+
+          <!-- gRPC clients -->
+          <g>
+            <rect x="20" y="92" width="120" height="56" class="bp-fill" stroke-width="1.5"/>
+            <text x="80" y="116" text-anchor="middle" class="bp-label" font-size="12" font-weight="600">gRPC</text>
+            <text x="80" y="132" text-anchor="middle" class="bp-label" font-size="12" font-weight="600">CLIENTS</text>
+            <!-- leader line to nodes -->
+            <line x1="140" y1="124" x2="206" y2="124" class="bp-stroke" stroke-width="1.5"/>
+            <path d="M198 119 L206 124 L198 129" class="bp-stroke" stroke-width="1.5"/>
+            <text x="173" y="112" text-anchor="middle" class="bp-label" font-size="8">lock·lease·get</text>
+          </g>
+
+          <!-- Row of 5 Raft nodes · pitch 96px so labels never touch -->
+          <g>
+            <!-- node1 -->
+            <rect x="218" y="90" width="80" height="60" class="bp-fill" stroke-width="1.5"/>
+            <circle cx="258" cy="108" r="4" class="bp-stroke" stroke-width="1.5"/>
+            <text x="258" y="130" text-anchor="middle" class="bp-label-ink" font-size="10">node1</text>
+            <text x="258" y="143" text-anchor="middle" class="bp-label" font-size="8" fill="var(--ink-3)">follower</text>
+            <!-- node2 -->
+            <rect x="314" y="90" width="80" height="60" class="bp-fill" stroke-width="1.5"/>
+            <circle cx="354" cy="108" r="4" class="bp-stroke" stroke-width="1.5"/>
+            <text x="354" y="130" text-anchor="middle" class="bp-label-ink" font-size="10">node2</text>
+            <text x="354" y="143" text-anchor="middle" class="bp-label" font-size="8" fill="var(--ink-3)">follower</text>
+            <!-- node3 LEADER -->
+            <rect x="410" y="84" width="80" height="72" fill="var(--blue)" stroke="var(--blue)" stroke-width="1.5"/>
+            <circle cx="450" cy="106" r="5" fill="#fff"/>
+            <circle cx="450" cy="106" r="9" fill="none" stroke="#fff" stroke-width="1" opacity="0.7">
+              <animate attributeName="r" from="6" to="16" dur="2.4s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" from="0.8" to="0" dur="2.4s" repeatCount="indefinite"/>
+            </circle>
+            <text x="450" y="130" text-anchor="middle" fill="#fff" class="mono" font-size="10" font-weight="600">node3</text>
+            <text x="450" y="145" text-anchor="middle" fill="#fff" class="mono" font-size="9" font-weight="700" letter-spacing="0.12em">LEADER</text>
+            <!-- node4 -->
+            <rect x="506" y="90" width="80" height="60" class="bp-fill" stroke-width="1.5"/>
+            <circle cx="546" cy="108" r="4" class="bp-stroke" stroke-width="1.5"/>
+            <text x="546" y="130" text-anchor="middle" class="bp-label-ink" font-size="10">node4</text>
+            <text x="546" y="143" text-anchor="middle" class="bp-label" font-size="8" fill="var(--ink-3)">follower</text>
+            <!-- node5 -->
+            <rect x="602" y="90" width="80" height="60" class="bp-fill" stroke-width="1.5"/>
+            <circle cx="642" cy="108" r="4" class="bp-stroke" stroke-width="1.5"/>
+            <text x="642" y="130" text-anchor="middle" class="bp-label-ink" font-size="10">node5</text>
+            <text x="642" y="143" text-anchor="middle" class="bp-label" font-size="8" fill="var(--ink-3)">follower</text>
+
+            <!-- log-replication arrows from leader to neighbours -->
+            <g class="bp-stroke pulse-dash" stroke-width="1.2">
+              <path d="M410 120 L396 120"/><path d="M490 120 L504 120"/>
+            </g>
+            <path d="M402 115 L394 120 L402 125" class="bp-stroke" stroke-width="1.2"/>
+            <path d="M498 115 L506 120 L498 125" class="bp-stroke" stroke-width="1.2"/>
+          </g>
+
+          <!-- glyph row: lock / lease / KV -->
+          <g transform="translate(218,180)">
+            <!-- lock glyph -->
+            <rect x="0" y="8" width="120" height="44" class="bp-stroke" stroke-width="1.3" rx="2"/>
+            <rect x="48" y="20" width="24" height="18" class="bp-fill" stroke-width="1.3"/>
+            <path d="M54 20 v-5 a6 6 0 0 1 12 0 v5" class="bp-stroke" stroke-width="1.3"/>
+            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">LOCKS · M2</text>
+          </g>
+          <g transform="translate(358,180)">
+            <!-- lease glyph (clock) -->
+            <rect x="0" y="8" width="120" height="44" class="bp-stroke" stroke-width="1.3" rx="2"/>
+            <circle cx="60" cy="29" r="11" class="bp-fill" stroke-width="1.3"/>
+            <path d="M60 29 V21 M60 29 L66 33" class="bp-stroke" stroke-width="1.3"/>
+            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">LEASES · M2</text>
+          </g>
+          <g transform="translate(498,180)">
+            <!-- KV glyph -->
+            <rect x="0" y="8" width="120" height="44" class="bp-stroke" stroke-width="1.3" rx="2"/>
+            <rect x="14" y="20" width="40" height="18" class="bp-fill" stroke-width="1.3"/>
+            <rect x="66" y="20" width="40" height="18" class="bp-stroke" stroke-width="1.3"/>
+            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">KV+WATCH · M3</text>
+          </g>
+
+          <!-- ====== BOUNDARY: TELEMETRY ONLY ====== -->
+          <g>
+            <!-- caption sits in its own band above the boundary line -->
+            <text x="20" y="270" class="bp-label" font-size="9" fill="var(--ink-3)">Prometheus scrape + Redis Streams (M5)</text>
+            <text x="740" y="270" text-anchor="end" class="bp-label" font-size="11" font-weight="700">TELEMETRY ONLY ↓</text>
+            <line x1="20" y1="282" x2="740" y2="282" class="bp-stroke" stroke-width="2"/>
+            <!-- downward telemetry arrow, clear of any text -->
+            <line x1="380" y1="252" x2="380" y2="312" class="bp-stroke bp-dash" stroke-width="1.4"/>
+            <path d="M374 306 L380 314 L386 306" class="bp-stroke" stroke-width="1.4"/>
+          </g>
+
+          <!-- ====== CONTROL PLANE ====== -->
+          <text x="20" y="346" class="bp-label" font-size="13" font-weight="700">CONTROL PLANE · AGENTIC · ADVISORY ONLY</text>
+          <line x1="20" y1="356" x2="740" y2="356" class="bp-stroke bp-dash" stroke-width="1"/>
+
+          <!-- python agent -->
+          <g>
+            <text x="178" y="382" text-anchor="middle" class="bp-label" font-size="9">opens only</text>
+            <rect x="20" y="392" width="150" height="64" class="bp-fill" stroke-width="1.5"/>
+            <text x="95" y="418" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">PYTHON</text>
+            <text x="95" y="434" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">AGENT</text>
+            <text x="95" y="449" text-anchor="middle" class="bp-label" font-size="8" fill="var(--ink-3)">LangGraph · SDK</text>
+            <!-- arrow to PR + Issue -->
+            <line x1="170" y1="424" x2="238" y2="424" class="bp-stroke" stroke-width="1.5"/>
+            <path d="M230 419 L238 424 L230 429" class="bp-stroke" stroke-width="1.5"/>
+          </g>
+
+          <!-- GitHub PR -->
+          <g>
+            <rect x="248" y="392" width="180" height="30" class="bp-stroke" stroke-width="1.5"/>
+            <text x="338" y="412" text-anchor="middle" class="bp-label" font-size="10" font-weight="600">GITHUB PR · CONFIG</text>
+            <rect x="248" y="426" width="180" height="30" class="bp-stroke" stroke-width="1.5"/>
+            <text x="338" y="446" text-anchor="middle" class="bp-label" font-size="10" font-weight="600">GITHUB ISSUE · P.M.</text>
+            <!-- arrow to reviewer -->
+            <line x1="428" y1="424" x2="496" y2="424" class="bp-stroke" stroke-width="1.5"/>
+            <path d="M488 419 L496 424 L488 429" class="bp-stroke" stroke-width="1.5"/>
+          </g>
+
+          <!-- human reviewer -->
+          <g>
+            <rect x="506" y="392" width="176" height="64" class="bp-stroke" stroke-width="1.5"/>
+            <circle cx="542" cy="418" r="9" class="bp-fill" stroke-width="1.5"/>
+            <path d="M526 448 a16 16 0 0 1 32 0" class="bp-stroke" stroke-width="1.5"/>
+            <text x="600" y="418" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">HUMAN</text>
+            <text x="600" y="434" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">REVIEWER</text>
+            <text x="600" y="449" text-anchor="middle" class="bp-label" font-size="8" fill="var(--ink-3)">holds merge bit</text>
+          </g>
+
+          <!-- ====== THE LINE LABEL ====== -->
+          <g>
+            <line x1="20" y1="498" x2="740" y2="498" class="bp-stroke" stroke-width="1" stroke-dasharray="2 4"/>
+            <text x="380" y="534" text-anchor="middle" class="section-head" font-size="22" font-weight="600" fill="var(--blue)">The LLM never crosses this line.</text>
+            <text x="380" y="556" text-anchor="middle" class="bp-label" font-size="9" fill="var(--ink-3)">read-only telemetry up · pull requests &amp; issues down · no gRPC, no lock, no key</text>
+            <!-- bracket pointers -->
+            <path d="M120 510 v-12 M120 498 h24" class="bp-stroke" stroke-width="1"/>
+            <path d="M640 510 v-12 M640 498 h-24" class="bp-stroke" stroke-width="1"/>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<div class="rule-dots max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── FIG_002 · CLOSED LOOP ───────────────────────────── -->
+<section id="loop" class="max-w-6xl mx-auto px-5 py-14">
+  <div class="grid grid-cols-12 gap-10 items-start">
+    <div class="col-span-12 lg:col-span-8 order-2 lg:order-1">
+      <figure class="plate px-5 sm:px-10 py-7">
+        <span class="fig-tag">Fig_002</span>
+        <span class="fig-desc">[ The safe closed loop ]</span>
+        <svg viewBox="0 0 720 500" class="w-full h-auto" role="img" aria-labelledby="fig2title fig2desc">
+          <title id="fig2title">FIG_002 · The safe closed loop</title>
+          <desc id="fig2desc">A left-to-right pipeline of five stages (detect, diagnose, propose-with-proof, constrain, human merges), each with a short caption, and a return loop arrow from the last stage back to the first.</desc>
+
+          <!-- header label band -->
+          <text x="20" y="30" class="bp-label" font-size="12" font-weight="700">DETECT → DIAGNOSE → PROPOSE-WITH-PROOF → CONSTRAIN → HUMAN MERGES</text>
+          <line x1="20" y1="42" x2="700" y2="42" class="bp-stroke bp-dash" stroke-width="1"/>
+
+          <!-- ===== STAGE ROW (boxes + inter-stage connectors only) ===== -->
+          <!-- stage geometry: x = 20,160,300,440,580 ; w=120 ; centerline y=99 -->
+          <g>
+            <!-- DETECT -->
+            <rect x="20" y="70" width="120" height="58" class="bp-fill" stroke-width="1.5"/>
+            <text x="80" y="96" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">DETECT</text>
+            <text x="80" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">M6</text>
+            <!-- DIAGNOSE -->
+            <rect x="160" y="70" width="120" height="58" class="bp-fill" stroke-width="1.5"/>
+            <text x="220" y="96" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">DIAGNOSE</text>
+            <text x="220" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">M13</text>
+            <!-- PROPOSE-WITH-PROOF -->
+            <rect x="300" y="64" width="120" height="70" fill="var(--blue)" stroke="var(--blue)" stroke-width="1.5"/>
+            <text x="360" y="90" text-anchor="middle" fill="#fff" class="mono" font-size="11" font-weight="700">PROPOSE</text>
+            <text x="360" y="104" text-anchor="middle" fill="#fff" class="mono" font-size="9" font-weight="600">WITH-PROOF</text>
+            <text x="360" y="120" text-anchor="middle" fill="#fff" class="mono" font-size="9">M11</text>
+            <!-- CONSTRAIN -->
+            <rect x="440" y="70" width="120" height="58" class="bp-fill" stroke-width="1.5"/>
+            <text x="500" y="96" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">CONSTRAIN</text>
+            <text x="500" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">M12</text>
+            <!-- HUMAN MERGES -->
+            <rect x="580" y="70" width="120" height="58" class="bp-stroke" stroke-width="1.5"/>
+            <text x="640" y="92" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">HUMAN</text>
+            <text x="640" y="108" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">MERGES</text>
+
+            <!-- inter-stage arrows (the pipeline connectors, between boxes) -->
+            <g class="bp-stroke" stroke-width="1.5" fill="none">
+              <path d="M140 99 L158 99 M152 94 L160 99 L152 104"/>
+              <path d="M280 99 L298 99 M292 94 L300 99 L292 104"/>
+              <path d="M420 99 L438 99 M432 94 L440 99 L432 104"/>
+              <path d="M560 99 L578 99 M572 94 L580 99 L572 104"/>
+            </g>
+          </g>
+
+          <!-- ===== per-stage captions band ===== -->
+          <g class="bp-label-ink" font-size="9.5">
+            <text x="80"  y="152" text-anchor="middle">heuristic</text>
+            <text x="80"  y="164" text-anchor="middle">classifier</text>
+            <text x="220" y="152" text-anchor="middle">retrieval-aug.</text>
+            <text x="220" y="164" text-anchor="middle">root-cause</text>
+            <text x="360" y="152" text-anchor="middle" fill="var(--blue)" font-weight="600">counterfactual</text>
+            <text x="360" y="164" text-anchor="middle" fill="var(--blue)" font-weight="600">sandbox replay</text>
+            <text x="500" y="152" text-anchor="middle">safety</text>
+            <text x="500" y="164" text-anchor="middle">envelope</text>
+            <text x="640" y="152" text-anchor="middle">PR / Issue</text>
+            <text x="640" y="164" text-anchor="middle">gate</text>
+          </g>
+
+          <!-- ===== sub-caption callout band (its own row, clear of every line) ===== -->
+          <g>
+            <line x1="360" y1="174" x2="360" y2="190" class="bp-construct" stroke-width="1"/>
+            <rect x="232" y="190" width="256" height="24" class="bp-stroke" fill="var(--paper)" stroke-width="1"/>
+            <text x="360" y="206" text-anchor="middle" class="bp-label" font-size="9" fill="var(--blue)">PROVES THE FIX HELPS BEFORE THE PR</text>
+          </g>
+
+          <!-- ===== loop-back band (dashed return, its own clear lane below captions) ===== -->
+          <g class="bp-stroke pulse-dash" stroke-width="1.5" fill="none">
+            <path d="M690 128 V288 H30 V130"/>
+          </g>
+          <path d="M25 140 L30 130 L35 140" class="bp-stroke" stroke-width="1.5" fill="none"/>
+          <rect x="206" y="276" width="308" height="24" fill="var(--paper)"/>
+          <text x="360" y="293" text-anchor="middle" class="bp-label" font-size="10" font-weight="600">merged config → cluster heals → re-observe</text>
+
+          <!-- ===== chaos in / postmortem out motif (own band) ===== -->
+          <g transform="translate(0,360)">
+            <rect x="20" y="0" width="160" height="54" class="bp-stroke bp-dash" stroke-width="1.3"/>
+            <text x="100" y="24" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">CHAOS IN</text>
+            <text x="100" y="40" text-anchor="middle" class="bp-label-ink" font-size="8">M9 chaos harness</text>
+            <text x="270" y="20" text-anchor="middle" class="bp-label-ink" font-size="8">the loop above</text>
+            <line x1="180" y1="27" x2="338" y2="27" class="bp-stroke" stroke-width="1.5"/>
+            <path d="M330 22 L338 27 L330 32" class="bp-stroke" stroke-width="1.5"/>
+
+            <rect x="540" y="0" width="160" height="54" class="bp-fill" stroke-width="1.3"/>
+            <text x="620" y="24" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">POSTMORTEM OUT</text>
+            <text x="620" y="40" text-anchor="middle" class="bp-label-ink" font-size="8">M8 drafter → Issue</text>
+            <line x1="382" y1="27" x2="538" y2="27" class="bp-stroke" stroke-width="1.5"/>
+            <path d="M530 22 L538 27 L530 32" class="bp-stroke" stroke-width="1.5"/>
+          </g>
+        </svg>
+      </figure>
+    </div>
+
+    <div class="col-span-12 lg:col-span-4 order-1 lg:order-2 lg:sticky lg:top-20">
+      <div class="kicker mb-3">§ 03 · The closed loop</div>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Propose, and prove.</h2>
+      <div class="serif text-[17px] text-[color:var(--ink-2)] mt-5 space-y-4">
+        <p>
+          An open loop says <em>"anomaly → PR → hope it helped."</em> AEGIS closes it without
+          ever touching the data-plane invariant.
+        </p>
+        <p>
+          Before a PR is opened, a verifier replays the exact chaos trace in an
+          <span class="text-[color:var(--blue)]">ephemeral sandbox cluster</span> under both the
+          current and proposed config, and embeds the before/after delta in the PR. A static
+          <span class="text-[color:var(--blue)]">safety envelope</span> rejects any patch that
+          violates a consensus-safety constraint, so unsafe configs are structurally impossible to
+          propose.
+        </p>
+        <p class="mono text-[12px] uppercase tracking-[0.1em] text-[color:var(--ink-3)] leading-relaxed">
+          M11 counterfactual verify · M12 safety envelope · M13 RAG root-cause · the closed-loop
+          modules, in build.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule-dots max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── FIG_003 · RAFT CLUSTER ───────────────────────────── -->
+<section class="max-w-6xl mx-auto px-5 py-14">
+  <div class="grid grid-cols-12 gap-10 items-start">
+    <div class="col-span-12 lg:col-span-4 lg:sticky lg:top-20">
+      <div class="kicker mb-3">§ 04 · Consensus mechanics</div>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Raft, leader-elected.</h2>
+      <div class="serif text-[17px] text-[color:var(--ink-2)] mt-5 space-y-4">
+        <p>
+          Five nodes, one elected leader, on-disk log + snapshot. The leader replicates an
+          append-only log to its followers; a quorum acknowledgement commits each entry. Kill the
+          leader and a new term elects a successor.
+        </p>
+        <p>
+          Every command carries <span class="text-[color:var(--blue)]">leader-stamped wall-clock
+          time</span> in its proto envelope, so lease and TTL math is identical on every replica:
+          determinism by construction.
+        </p>
+      </div>
+      <div class="mt-6 mono text-[11px] uppercase tracking-[0.14em] text-[color:var(--ink-3)] leading-relaxed border-l-2 border-[color:var(--blue)] pl-4">
+        Wrapping Apache Ratis 3.x<br/>Production-proven in Apache Ozone &amp; IoTDB.
+      </div>
+    </div>
+
+    <div class="col-span-12 lg:col-span-8">
+      <figure class="plate px-5 sm:px-10 py-7">
+        <span class="fig-tag">Fig_003</span>
+        <span class="fig-desc">[ Raft leader election ]</span>
+        <svg viewBox="0 0 720 460" class="w-full h-auto" role="img" aria-labelledby="fig3title fig3desc">
+          <title id="fig3title">FIG_003 · Raft cluster and leader election</title>
+          <desc id="fig3desc">Five Raft nodes arranged in a ring with one central leader replicating its append-only log to four followers. A term counter reads term 42. A side schematic shows the append-only log with a committed entry boundary, and a chaos-in to postmortem-out motif.</desc>
+
+          <text x="20" y="30" class="bp-label" font-size="12" font-weight="700">RAFT CLUSTER · 5 NODES · LOG REPLICATION</text>
+          <line x1="20" y1="42" x2="700" y2="42" class="bp-stroke bp-dash" stroke-width="1"/>
+
+          <!-- term counter -->
+          <g>
+            <rect x="560" y="58" width="140" height="40" class="bp-stroke" stroke-width="1.3"/>
+            <text x="572" y="76" class="bp-label" font-size="9" fill="var(--ink-3)">CURRENT TERM</text>
+            <text x="690" y="89" text-anchor="end" class="wordmark" font-size="18" fill="var(--blue)">42</text>
+          </g>
+
+          <!-- ring of followers + central leader. center = (260,250), ring r=150 -->
+          <!-- construction circle -->
+          <circle cx="260" cy="250" r="150" class="bp-construct" stroke-width="1" fill="none"/>
+
+          <!-- replication lines leader -> follower (stop at each circle edge: leader r=40, follower r=26) -->
+          <g class="bp-stroke pulse-dash" stroke-width="1.3">
+            <!-- to node1 (top) -->
+            <line x1="260" y1="210" x2="260" y2="136"/>
+            <!-- to node2 (upper-right) -->
+            <line x1="292" y1="226" x2="372" y2="166"/>
+            <!-- to node4 (lower-right) -->
+            <line x1="286" y1="280" x2="343" y2="345"/>
+            <!-- to node5 (lower-left) -->
+            <line x1="234" y1="280" x2="177" y2="345"/>
+            <!-- to node6 (upper-left) -->
+            <line x1="228" y1="226" x2="148" y2="166"/>
+          </g>
+          <!-- ack arrowheads at the follower end, pointing back toward leader -->
+          <g class="bp-stroke" stroke-width="1.2" fill="none">
+            <path d="M254 144 L260 136 L266 144"/>
+            <path d="M368 159 L373 167 L364 170"/>
+            <path d="M339 337 L344 346 L335 348"/>
+            <path d="M185 337 L176 346 L181 337"/>
+            <path d="M152 159 L147 167 L156 170"/>
+          </g>
+
+          <!-- followers · labels placed radially OUTSIDE each ring circle -->
+          <g>
+            <!-- node1 (top) -->
+            <circle cx="260" cy="110" r="26" class="bp-fill" stroke-width="1.5"/>
+            <text x="260" y="70" text-anchor="middle" class="bp-label-ink" font-size="10">node1</text>
+            <text x="260" y="82" text-anchor="middle" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
+            <!-- node2 (upper-right) -->
+            <circle cx="393" cy="150" r="26" class="bp-fill" stroke-width="1.5"/>
+            <text x="425" y="142" text-anchor="start" class="bp-label-ink" font-size="10">node2</text>
+            <text x="425" y="154" text-anchor="start" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
+            <!-- node4 (lower-right) -->
+            <circle cx="360" cy="365" r="26" class="bp-fill" stroke-width="1.5"/>
+            <text x="395" y="389" text-anchor="start" class="bp-label-ink" font-size="10">node4</text>
+            <text x="395" y="401" text-anchor="start" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
+            <!-- node5 (lower-left) -->
+            <circle cx="160" cy="365" r="26" class="bp-fill" stroke-width="1.5"/>
+            <text x="125" y="389" text-anchor="end" class="bp-label-ink" font-size="10">node5</text>
+            <text x="125" y="401" text-anchor="end" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
+            <!-- node6 (upper-left) -->
+            <circle cx="127" cy="150" r="26" class="bp-fill" stroke-width="1.5"/>
+            <text x="95" y="142" text-anchor="end" class="bp-label-ink" font-size="10">node6</text>
+            <text x="95" y="154" text-anchor="end" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
+          </g>
+
+          <!-- leader at center -->
+          <g>
+            <circle cx="260" cy="250" r="40" fill="var(--blue)" stroke="var(--blue)" stroke-width="1.5"/>
+            <circle cx="260" cy="250" r="50" fill="none" stroke="var(--blue)" stroke-width="1" opacity="0.6">
+              <animate attributeName="r" from="40" to="62" dur="2.6s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" from="0.6" to="0" dur="2.6s" repeatCount="indefinite"/>
+            </circle>
+            <text x="260" y="246" text-anchor="middle" fill="#fff" class="mono" font-size="12" font-weight="700">node3</text>
+            <text x="260" y="262" text-anchor="middle" fill="#fff" class="mono" font-size="10" font-weight="700" letter-spacing="0.14em">LEADER</text>
+          </g>
+          <!-- leader annotation -->
+          <line x1="300" y1="250" x2="470" y2="250" class="bp-construct" stroke-width="1"/>
+          <circle cx="470" cy="250" r="3" class="bp-stroke" stroke-width="1.5"/>
+          <text x="478" y="246" class="bp-label" font-size="9">stamps leader_timestamp_ms</text>
+          <text x="478" y="258" class="bp-label" font-size="9">on every log entry</text>
+          <text x="478" y="270" class="bp-label-ink" font-size="9">→ replica-deterministic TTL</text>
+
+          <!-- append-only log schematic (right) -->
+          <g transform="translate(478,300)">
+            <text x="0" y="10" class="bp-label" font-size="9" font-weight="700">APPEND-ONLY LOG</text>
+            <g class="bp-stroke" stroke-width="1.3">
+              <rect x="0"  y="20" width="30" height="26" class="bp-fill"/>
+              <rect x="32" y="20" width="30" height="26" class="bp-fill"/>
+              <rect x="64" y="20" width="30" height="26" class="bp-fill"/>
+              <rect x="96" y="20" width="30" height="26" class="bp-stroke" fill="none"/>
+              <rect x="128" y="20" width="30" height="26" class="bp-stroke" fill="none"/>
+            </g>
+            <text x="15" y="38" text-anchor="middle" class="bp-label" font-size="9">7</text>
+            <text x="47" y="38" text-anchor="middle" class="bp-label" font-size="9">8</text>
+            <text x="79" y="38" text-anchor="middle" class="bp-label" font-size="9">9</text>
+            <text x="111" y="38" text-anchor="middle" class="bp-label-ink" font-size="9">10</text>
+            <text x="143" y="38" text-anchor="middle" class="bp-label-ink" font-size="9">11</text>
+            <line x1="95" y1="14" x2="95" y2="52" class="bp-stroke" stroke-width="1.4"/>
+            <text x="95" y="64" text-anchor="middle" class="bp-label" font-size="8">commit idx</text>
+          </g>
+
+          <!-- chaos in -> postmortem out motif (bottom) -->
+          <g transform="translate(478,388)">
+            <rect x="0" y="0" width="100" height="28" class="bp-stroke bp-dash" stroke-width="1.2"/>
+            <text x="50" y="18" text-anchor="middle" class="bp-label" font-size="9" font-weight="700">CHAOS IN</text>
+            <line x1="100" y1="14" x2="120" y2="14" class="bp-stroke" stroke-width="1.3"/>
+            <path d="M114 9 L122 14 L114 19" class="bp-stroke" stroke-width="1.3"/>
+            <rect x="122" y="0" width="100" height="28" class="bp-fill" stroke-width="1.2"/>
+            <text x="172" y="18" text-anchor="middle" class="bp-label" font-size="8" font-weight="700">P.M. OUT</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<div class="divider-band max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── TABLE OF CONTENTS ───────────────────────────── -->
+<section id="contents" class="max-w-6xl mx-auto px-5 py-14">
+  <div class="kicker mb-2">§ 05 · Table of contents</div>
+  <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight mb-2">Thirteen modules.</h2>
+  <p class="serif text-[17px] text-[color:var(--ink-2)] max-w-2xl mb-8">
+    Ten shipped (M1–M10, real code + a 99-test agent suite); three in build to close the loop
+    (M11–M13).
+  </p>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-1">
+    <!-- column 1: data plane -->
+    <div>
+      <div class="kicker kicker-gray mb-3 pb-2 border-b border-[color:var(--ink-3)]">Data plane · deterministic</div>
+      <div class="mono text-[13px] text-[color:var(--ink)] space-y-2.5">
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M1</span><span class="ml-3">Raft Core</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M2</span><span class="ml-3">Locks + Leases</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M3</span><span class="ml-3">KV Store + Watches</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M4</span><span class="ml-3">Client SDKs (Java · Python)</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M5</span><span class="ml-3">Telemetry Pipeline</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+      </div>
+    </div>
+    <!-- column 2: control plane -->
+    <div class="mt-8 lg:mt-0">
+      <div class="kicker kicker-gray mb-3 pb-2 border-b border-[color:var(--ink-3)]">Control plane · agentic</div>
+      <div class="mono text-[13px] text-[color:var(--ink)] space-y-2.5">
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M6</span><span class="ml-3">Anomaly Classifier</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M7</span><span class="ml-3">Config Proposer</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M8</span><span class="ml-3">Postmortem Drafter</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M9</span><span class="ml-3">Chaos Harness</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">M10</span><span class="ml-3">Operator Dashboard</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-8">
+    <div class="kicker mb-3 pb-2 border-b border-[color:var(--blue)]">The safe closed loop · in build</div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-x-14 gap-y-2.5 mono text-[13px] text-[color:var(--ink)]">
+      <div class="toc-row"><span class="text-[color:var(--blue)]">M11</span><span class="ml-3">Counterfactual Verification</span><span class="lead"></span><span class="text-[color:var(--blue)]">build</span></div>
+      <div class="toc-row"><span class="text-[color:var(--blue)]">M12</span><span class="ml-3">Safety Envelope</span><span class="lead"></span><span class="text-[color:var(--blue)]">build</span></div>
+      <div class="toc-row"><span class="text-[color:var(--blue)]">M13</span><span class="ml-3">RAG Root-Cause</span><span class="lead"></span><span class="text-[color:var(--blue)]">build</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="rule-dots max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── QUICKSTART ───────────────────────────── -->
+<section id="quickstart" class="max-w-6xl mx-auto px-5 py-14">
+  <div class="grid grid-cols-12 gap-10 items-start">
+    <div class="col-span-12 lg:col-span-4">
+      <div class="kicker mb-3">§ 06 · Quickstart</div>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Four lines to a cluster.</h2>
+      <p class="serif text-[17px] text-[color:var(--ink-2)] mt-5">
+        Apple Silicon · Linux · Docker Desktop. Java 25, Python 3.10+. Build, verify, bring up a
+        live 5-node cluster, then run the agent pipeline against it.
+      </p>
+      <a href="https://github.com/abhishek-aditya/aegis" class="btn-line mt-6">Open the repo ↗</a>
+    </div>
+    <div class="col-span-12 lg:col-span-8">
+      <div class="terminal">
+        <div class="t-bar"><span>aegis · zsh</span><span>~/code/AEGIS</span></div>
+        <pre class="px-4 py-4 overflow-x-auto m-0"><span class="t-comment"># 1 · clone</span>
+<span class="t-prompt">$</span> <span class="t-cmd">git clone https://github.com/abhishek-aditya/aegis &amp;&amp; cd aegis</span>
+
+<span class="t-comment"># 2 · build + test the Java reactor (Ratis · locks · KV · telemetry)</span>
+<span class="t-prompt">$</span> <span class="t-cmd">mvn -B verify</span>
+
+<span class="t-comment"># 3 · bring up the 5-node cluster + observability stack</span>
+<span class="t-prompt">$</span> <span class="t-cmd">docker compose up --build</span>
+  <span class="t-prompt-b">→</span> grafana   http://localhost:3000
+  <span class="t-prompt-b">→</span> dashboard http://localhost:4400
+
+<span class="t-comment"># 4 · run the control-plane agent pipeline (dry-run, no GitHub call)</span>
+<span class="t-prompt">$</span> <span class="t-cmd">cd agents &amp;&amp; pip install -e ".[dev]"</span>
+<span class="t-prompt">$</span> <span class="t-cmd">aegis-classifier --once | aegis-proposer --dry-run</span>
+  <span class="t-ok">✓</span> <span class="t-comment">99 tests pass · 7/7 fixture traces classify correctly</span></pre>
+      </div>
+      <div class="mt-3 mono text-[11px] text-[color:var(--ink-3)] uppercase tracking-[0.12em]">
+        next → make chaos-slow · make chaos-cascade · tail -f chaos/events.jsonl
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule-dots max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── EVALUATION ───────────────────────────── -->
+<section id="eval" class="max-w-6xl mx-auto px-5 py-14">
+  <div class="grid grid-cols-12 gap-10 items-start">
+    <div class="col-span-12 lg:col-span-5">
+      <div class="kicker mb-3">§ 07 · Evaluation</div>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Results, honestly.</h2>
+      <p class="serif text-[17px] text-[color:var(--ink-2)] mt-5">
+        The contribution is the architectural invariant, plus the open-source artifact that makes
+        it concrete. Every config the agent proposes is logged with rationale, including the bad
+        ones. Negative results are documented, not hidden.
+      </p>
+      <div class="plate mt-6 p-5">
+        <div class="kicker mb-3">Coming soon</div>
+        <p class="serif text-[16px] text-[color:var(--ink)]">
+          Counterfactual verification, safety red-team, and root-cause accuracy benchmarks are
+          <span class="text-[color:var(--blue)] font-[600]">coming soon.</span>
+        </p>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-7">
+      <div class="kicker kicker-gray mb-4 pb-2 border-b border-[color:var(--ink-3)]">Evaluation surface · forthcoming</div>
+      <div class="serif text-[16px] text-[color:var(--ink-2)] space-y-3.5">
+        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[01]</span><span>Anomaly classification accuracy on canned + chaos-injected traces.</span></div>
+        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[02]</span><span>Counterfactual verification: does the sandbox replay prove the proposed fix helps?</span></div>
+        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[03]</span><span>Safety red-team: 0 unsafe configs reach the PR queue; validator blocks 100%.</span></div>
+        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[04]</span><span>Root-cause accuracy: LLM-with-retrieval top-1/top-k vs the deterministic baseline.</span></div>
+        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[05]</span><span>Postmortem quality vs an alert-only baseline; SRE raters.</span></div>
+        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[06]</span><span><span class="text-[color:var(--ink)]">ConsensusOps-Bench</span>: a reusable benchmark, a free byproduct of the M13 corpus.</span></div>
+      </div>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href="https://github.com/abhishek-aditya/aegis" class="btn-line">Read the paper · arXiv preprint coming soon</a>
+        <a href="https://github.com/abhishek-aditya/aegis/blob/main/DESIGN.md" class="btn-line">DESIGN.md · ADRs ↗</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider-band max-w-6xl mx-auto"></div>
+
+<!-- ───────────────────────────── FAQ ───────────────────────────── -->
+<section class="max-w-6xl mx-auto px-5 py-14">
+  <div class="kicker mb-2">§ 08 · Frequently doubted</div>
+  <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight mb-8">Honest answers.</h2>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+    <details open class="border-t border-[color:var(--blue)] pt-4">
+      <summary class="flex items-start justify-between gap-4">
+        <span class="serif text-[18px] text-[color:var(--ink)] font-[500]">Is this really an LLM project if the LLM doesn't decide consensus?</span>
+        <svg class="q-mark shrink-0 mt-1.5" width="13" height="13" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="#1d3bff" stroke-width="2"/></svg>
+      </summary>
+      <p class="serif text-[16px] text-[color:var(--ink-2)] mt-3 leading-relaxed">
+        Yes. The reasoning earns its keep where it helps: classifying anomalies from noisy
+        multi-signal telemetry, drafting tuning PRs with rationale and rollback, and writing
+        readable postmortems from a tool-bounded view. The agent simply never gets to mutate
+        consensus. That separation is the contribution.
+      </p>
+    </details>
+
+    <details open class="border-t border-[color:var(--blue)] pt-4">
+      <summary class="flex items-start justify-between gap-4">
+        <span class="serif text-[18px] text-[color:var(--ink)] font-[500]">Why not write your own Raft?</span>
+        <svg class="q-mark shrink-0 mt-1.5" width="13" height="13" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="#1d3bff" stroke-width="2"/></svg>
+      </summary>
+      <p class="serif text-[16px] text-[color:var(--ink-2)] mt-3 leading-relaxed">
+        Apache Ratis is battle-tested in Apache Ozone and IoTDB. The novelty is the agentic ops
+        layer and the control-plane invariant, not the consensus algorithm. Reinventing Raft is a
+        different project.
+      </p>
+    </details>
+
+    <details open class="border-t border-[color:var(--blue)] pt-4">
+      <summary class="flex items-start justify-between gap-4">
+        <span class="serif text-[18px] text-[color:var(--ink)] font-[500]">What if the agent proposes a bad config?</span>
+        <svg class="q-mark shrink-0 mt-1.5" width="13" height="13" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="#1d3bff" stroke-width="2"/></svg>
+      </summary>
+      <p class="serif text-[16px] text-[color:var(--ink-2)] mt-3 leading-relaxed">
+        A human closes the PR, and the cluster is unchanged. The safety envelope (M12) rejects unsafe
+        patches before a PR is even opened. The agent's only mutation pathway is the review queue;
+        bad proposals become logged evidence for the paper.
+      </p>
+    </details>
+
+    <details open class="border-t border-[color:var(--blue)] pt-4">
+      <summary class="flex items-start justify-between gap-4">
+        <span class="serif text-[18px] text-[color:var(--ink)] font-[500]">Why heuristic classification, not LLM classification?</span>
+        <svg class="q-mark shrink-0 mt-1.5" width="13" height="13" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="#1d3bff" stroke-width="2"/></svg>
+      </summary>
+      <p class="serif text-[16px] text-[color:var(--ink-2)] mt-3 leading-relaxed">
+        Determinism. The replay test that anchors M6 needs the same answer every run. The LLM
+        genuinely earns its keep in diagnosis and postmortem narration (M13, M8): comparison,
+        lesson-extraction, ranked root-cause, and that path is opt-in.
+      </p>
+    </details>
+  </div>
+</section>
+
+<!-- ───────────────────────────── FOOTER ───────────────────────────── -->
+<footer class="border-t-2 border-[color:var(--blue)] mt-8">
+  <div class="max-w-6xl mx-auto px-5 py-12 grid grid-cols-12 gap-8">
+    <div class="col-span-12 md:col-span-5">
+      <div class="wordmark text-[32px] leading-none">AEGIS</div>
+      <p class="serif text-[16px] text-[color:var(--ink-2)] mt-4 max-w-sm leading-relaxed">
+        Self-healing distributed coordination. Built &amp; illustrated by
+        <span class="text-[color:var(--ink)]">Abhishek Aditya.</span> Open source under MIT.
+      </p>
+      <p class="section-head text-[color:var(--ink)] text-[18px] font-[600] mt-5">Chaos in, postmortems out.</p>
+    </div>
+    <div class="col-span-6 md:col-span-2">
+      <div class="kicker kicker-gray mb-3">Data plane</div>
+      <ul class="mono text-[12px] text-[color:var(--ink-2)] space-y-1.5 uppercase tracking-[0.05em]">
+        <li>M1 raft core</li><li>M2 locks+lease</li><li>M3 kv+watch</li><li>M4 client sdks</li><li>M5 telemetry</li>
+      </ul>
+    </div>
+    <div class="col-span-6 md:col-span-2">
+      <div class="kicker kicker-gray mb-3">Control plane</div>
+      <ul class="mono text-[12px] text-[color:var(--ink-2)] space-y-1.5 uppercase tracking-[0.05em]">
+        <li>M6 classifier</li><li>M7 proposer</li><li>M8 postmortem</li><li>M9 chaos</li><li>M10 dashboard</li>
+      </ul>
+    </div>
+    <div class="col-span-12 md:col-span-3">
+      <div class="kicker kicker-gray mb-3">Links</div>
+      <ul class="mono text-[12px] space-y-1.5 uppercase tracking-[0.05em]">
+        <li><a class="u" href="https://github.com/abhishek-aditya/aegis">GitHub repo ↗</a></li>
+        <li><a class="u" href="https://github.com/abhishek-aditya/aegis/blob/main/DESIGN.md">DESIGN.md ↗</a></li>
+        <li><a class="u" href="#eval">arXiv preprint · soon</a></li>
+        <li><a class="u" href="#contents">Module index →</a></li>
+      </ul>
+      <div class="mt-4 mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.1em] leading-relaxed">
+        Repo URL is a placeholder, may need updating.
+      </div>
+    </div>
+  </div>
+  <div class="border-t border-[color:var(--ink-3)]">
+    <div class="max-w-6xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-2 mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.14em]">
+      <span>© 2026 AEGIS · MIT licensed · the LLM is never in the request path</span>
+      <span>Java 25 · Apache Ratis · LangGraph · Anthropic SDK</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "name": "ConsensusOps-Bench",
+  "version": "0.1.0",
+  "description": "Reusable benchmark for coordination-service ops agents: anomaly classification + root-cause diagnosis on labelled Raft incident telemetry.",
+  "dataset": {
+    "path": "agents/incidents/",
+    "format": "one JSON object per *.json file (M9/replay trace shape + ground-truth labels)",
+    "size": 33,
+    "composition": {"seed_fixtures": 7, "synthetic_variants": 26},
+    "schema_doc": "agents/incidents/README.md",
+    "regenerate": "cd agents && .venv/bin/python -m aegis_agents.postmortem.corpus"
+  },
+  "tasks": [
+    {
+      "id": "anomaly_classification",
+      "label_field": "classifier_label",
+      "labels": ["slow_follower", "split_brain_risk", "clock_skew", "election_churn", "lease_starvation", "none"],
+      "metric": "accuracy",
+      "scored_component": "classifier (Callable[[TelemetryWindow], Anomaly]); only Anomaly.kind is scored",
+      "baseline": "AEGIS M6 ClassifierGraph (deterministic, offline)"
+    },
+    {
+      "id": "root_cause",
+      "label_field": "root_cause",
+      "labels": ["slow_follower_disk", "network_partition", "clock_drift", "election_storm", "lease_starvation", "healthy"],
+      "metric": ["top1_accuracy", "topk_accuracy"],
+      "scored_component": "diagnoser (Diagnoser protocol: diagnose(*, anomaly, window, source) -> DiagnosisResult)",
+      "baseline": "AEGIS M13 HeuristicDiagnoser (deterministic, offline)"
+    }
+  ],
+  "run": {
+    "module": "cd agents && .venv/bin/python -m aegis_agents.benchmark",
+    "json": "cd agents && .venv/bin/python -m aegis_agents.benchmark --json",
+    "wrapper": "python benchmark/run.py"
+  },
+  "baseline_results": {
+    "computed_by": "deterministic offline harness (no API key, no network); asserted in agents/tests/test_benchmark.py",
+    "classification_accuracy": 1.0,
+    "root_cause_top1_accuracy": 0.9697,
+    "root_cause_top3_accuracy": 1.0,
+    "note": "LLM-with-retrieval (RetrievalAugmentedDiagnoser) numbers are NOT included; they are measured manually with a real ANTHROPIC_API_KEY and are not fabricated here."
+  }
+}

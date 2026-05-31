@@ -1,0 +1,58 @@
+{
+  "id": "seed-clock_skew",
+  "root_cause": "clock_drift",
+  "classifier_label": "clock_skew",
+  "severity": "warning",
+  "synthetic": false,
+  "notes": "hand-authored seed fixture clock_skew.json",
+  "observed_at": "2026-05-26T12:00:30Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "role_changed",
+      "node": "node1",
+      "at": "2026-05-26T12:00:25Z",
+      "term": "12",
+      "previous_role": "FOLLOWER",
+      "new_role": "FOLLOWER"
+    },
+    {
+      "type": "role_changed",
+      "node": "node3",
+      "at": "2026-05-26T12:00:36Z",
+      "term": "12",
+      "previous_role": "FOLLOWER",
+      "new_role": "FOLLOWER"
+    },
+    {
+      "type": "log_lag_sampled",
+      "node": "node3",
+      "at": "2026-05-26T12:00:39Z",
+      "commit_index": "8200",
+      "follower_lags": "[]"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node2"
+      },
+      "value": 0.0
+    },
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node3"
+      },
+      "value": 0.0
+    }
+  ]
+}

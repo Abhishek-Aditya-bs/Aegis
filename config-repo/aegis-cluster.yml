@@ -1,0 +1,20 @@
+# AEGIS cluster configuration — versioned via PRs from the M7 proposer agent.
+#
+# The data plane reads this file on rotation. Direct edits are fine; PRs from
+# the agent target this file and are reviewed by a human before merge.
+#
+# Units: durations in milliseconds.
+
+raft:
+  election-timeout-min-ms: 150
+  election-timeout-max-ms: 300
+  heartbeat-interval-ms: 50
+  rpc-request-timeout-ms: 3000
+
+locks:
+  lease-default-ttl-ms: 15000
+  tick-interval-ms: 500
+  clock-skew-grace-ms: 500
+
+kv:
+  max-history-per-key: 1024

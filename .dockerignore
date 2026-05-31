@@ -1,0 +1,10 @@
+**/target/
+**/data/
+**/.idea/
+**/.vscode/
+**/*.iml
+**/.DS_Store
+.git/
+.gitignore
+README.md
+spec.md

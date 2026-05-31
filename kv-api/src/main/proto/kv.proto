@@ -1,0 +1,172 @@
+syntax = "proto3";
+
+package aegis.kv.v1;
+
+option java_multiple_files = true;
+option java_package = "io.aegis.kv.proto";
+option java_outer_classname = "KvProto";
+
+// =================================================================
+// Public gRPC API
+// =================================================================
+
+service KvService {
+  rpc Put(PutRequest) returns (PutResponse);
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  rpc Range(RangeRequest) returns (RangeResponse);
+  rpc History(HistoryRequest) returns (HistoryResponse);
+  rpc Watch(WatchRequest) returns (stream KvEvent);
+}
+
+message KvEntry {
+  string key = 1;
+  bytes value = 2;
+  // Per-key monotonic version, starts at 1, increments on each Put or Delete.
+  int64 version = 3;
+  // Cluster-wide monotonic revision; set to the Raft log index at apply time.
+  int64 mod_revision = 4;
+  // Leader-stamped wall clock at the moment the entry was applied.
+  int64 epoch_ms = 5;
+  // Tombstone marker; preserved in history so deletes are reversible queries.
+  bool deleted = 6;
+}
+
+message PutRequest {
+  string key = 1;
+  bytes value = 2;
+}
+message PutResponse {
+  KvEntry entry = 1;
+  // The entry that was overwritten, if any. {found=false} otherwise.
+  KvEntry previous = 2;
+  bool had_previous = 3;
+}
+
+message GetRequest {
+  string key = 1;
+  // 0 means "latest". A specific version returns that historical entry
+  // (including tombstones).
+  int64 version = 2;
+}
+message GetResponse {
+  bool found = 1;
+  KvEntry entry = 2;
+}
+
+message DeleteRequest {
+  string key = 1;
+}
+message DeleteResponse {
+  bool deleted = 1;
+  KvEntry previous = 2;
+  bool had_previous = 3;
+  // The tombstone entry committed by this delete (version + mod_revision set).
+  KvEntry tombstone = 4;
+}
+
+message RangeRequest {
+  string key_prefix = 1;
+  // 0 means no limit.
+  int32 limit = 2;
+  // If true, include tombstoned (deleted) keys in the response.
+  bool include_deleted = 3;
+}
+message RangeResponse {
+  repeated KvEntry entries = 1;
+}
+
+message HistoryRequest {
+  string key = 1;
+  // 0 means "full history". Otherwise return up to `limit` newest entries.
+  int32 limit = 2;
+}
+message HistoryResponse {
+  // Newest-first ordering.
+  repeated KvEntry entries = 1;
+}
+
+message WatchRequest {
+  // Prefix to filter on. Empty string matches all keys.
+  string key_prefix = 1;
+}
+
+enum KvEventType {
+  KV_EVENT_UNSPECIFIED = 0;
+  PUT_EVENT = 1;
+  DELETE_EVENT = 2;
+}
+
+message KvEvent {
+  KvEventType type = 1;
+  KvEntry entry = 2;
+  KvEntry previous = 3;
+  bool had_previous = 4;
+}
+
+// =================================================================
+// Internal command envelope (serialized into Raft log)
+// =================================================================
+
+message KvCommand {
+  // Stamped by the gRPC server before submission; replicas read time from here
+  // so that {epoch_ms} on every entry is identical on every replica.
+  int64 leader_timestamp_ms = 1;
+  oneof command {
+    PutCmd put = 2;
+    DeleteCmd delete = 3;
+  }
+}
+
+message PutCmd {
+  string key = 1;
+  bytes value = 2;
+}
+
+message DeleteCmd {
+  string key = 1;
+}
+
+message KvCommandResult {
+  KvEvent emitted_event = 1;
+  oneof result {
+    PutResponse put = 2;
+    DeleteResponse delete = 3;
+  }
+}
+
+// =================================================================
+// Read-only query envelope (linearizable reads via Raft)
+// =================================================================
+
+message KvQuery {
+  oneof query {
+    GetRequest get = 1;
+    RangeRequest range = 2;
+    HistoryRequest history = 3;
+  }
+}
+
+message KvQueryResult {
+  oneof result {
+    GetResponse get = 1;
+    RangeResponse range = 2;
+    HistoryResponse history = 3;
+  }
+}
+
+// =================================================================
+// Snapshot format
+// =================================================================
+
+message KvSnapshot {
+  repeated KvKeyHistory keys = 1;
+  int64 last_applied_term = 2;
+  int64 last_applied_index = 3;
+}
+
+message KvKeyHistory {
+  string key = 1;
+  // Oldest first; the last entry is the "current" state (possibly a tombstone).
+  repeated KvEntry versions = 2;
+}

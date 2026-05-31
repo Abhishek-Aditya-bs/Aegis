@@ -1,0 +1,37 @@
+{
+  "label": "slow_follower",
+  "observed_at": "2026-05-26T12:00:30Z",
+  "window_seconds": 60,
+  "events": [
+    {"type": "term_changed", "node": "node1", "at": "2026-05-26T11:59:35Z", "previous_term": "40", "new_term": "41"},
+    {"type": "leader_changed", "node": "node1", "at": "2026-05-26T11:59:36Z", "term": "41", "previous_leader": "node5", "new_leader": "node1"},
+    {"type": "log_lag_sampled", "node": "node1", "at": "2026-05-26T11:59:40Z", "commit_index": "100200",
+     "follower_lags": "[{\"id\":\"node3\",\"match_index\":99700,\"lag\":500}]"},
+    {"type": "term_changed", "node": "node2", "at": "2026-05-26T11:59:50Z", "previous_term": "41", "new_term": "42"},
+    {"type": "leader_changed", "node": "node2", "at": "2026-05-26T11:59:51Z", "term": "42", "previous_leader": "node1", "new_leader": "node2"},
+    {"type": "term_changed", "node": "node3", "at": "2026-05-26T12:00:02Z", "previous_term": "42", "new_term": "43"},
+    {"type": "leader_changed", "node": "node3", "at": "2026-05-26T12:00:03Z", "term": "43", "previous_leader": "node2", "new_leader": "node3"},
+    {"type": "term_changed", "node": "node1", "at": "2026-05-26T12:00:11Z", "previous_term": "43", "new_term": "44"},
+    {"type": "leader_changed", "node": "node1", "at": "2026-05-26T12:00:12Z", "term": "44", "previous_leader": "node3", "new_leader": "node1"},
+    {"type": "term_changed", "node": "node4", "at": "2026-05-26T12:00:19Z", "previous_term": "44", "new_term": "45"},
+    {"type": "leader_changed", "node": "node4", "at": "2026-05-26T12:00:20Z", "term": "45", "previous_leader": "node1", "new_leader": "node4"},
+    {"type": "term_changed", "node": "node5", "at": "2026-05-26T12:00:27Z", "previous_term": "45", "new_term": "46"},
+    {"type": "log_lag_sampled", "node": "node4", "at": "2026-05-26T12:00:28Z", "commit_index": "100450",
+     "follower_lags": "[{\"id\":\"node3\",\"match_index\":99800,\"lag\":650}]"}
+  ],
+  "metrics": [
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node1"}, "value": 0.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node2"}, "value": 0.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node3"}, "value": 0.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node4"}, "value": 1.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node5"}, "value": 0.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node1"}, "value": 46.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node2"}, "value": 46.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node3"}, "value": 46.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node4"}, "value": 46.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node5"}, "value": 46.0},
+    {"name": "aegis_raft_log_lag", "labels": {"node": "node4", "follower": "node3"}, "value": 650.0},
+    {"name": "aegis_lease_expirations_total", "labels": {"node": "node1"}, "value": 18.0},
+    {"name": "aegis_lease_renewals_total", "labels": {"node": "node1"}, "value": 42.0}
+  ]
+}

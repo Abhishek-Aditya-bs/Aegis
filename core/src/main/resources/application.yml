@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: aegis-core
+  main:
+    banner-mode: off
+
+server:
+  port: ${AEGIS_HTTP_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+aegis:
+  raft:
+    self-id: ${AEGIS_NODE_ID:node1}
+    group-id: ${AEGIS_GROUP_ID:02511d47-d67c-49a3-9011-abb3109a0adc}
+    storage-dir: ${AEGIS_STORAGE_DIR:./data/${AEGIS_NODE_ID:node1}}
+    leader-election-timeout-min: 1500ms
+    leader-election-timeout-max: 3000ms
+    rpc-request-timeout: 5s
+    peers:
+      - id: node1
+        host: ${AEGIS_NODE1_HOST:localhost}
+        port: ${AEGIS_NODE1_PORT:9001}
+      - id: node2
+        host: ${AEGIS_NODE2_HOST:localhost}
+        port: ${AEGIS_NODE2_PORT:9002}
+      - id: node3
+        host: ${AEGIS_NODE3_HOST:localhost}
+        port: ${AEGIS_NODE3_PORT:9003}
+      - id: node4
+        host: ${AEGIS_NODE4_HOST:localhost}
+        port: ${AEGIS_NODE4_PORT:9004}
+      - id: node5
+        host: ${AEGIS_NODE5_HOST:localhost}
+        port: ${AEGIS_NODE5_PORT:9005}
+    client:
+      enabled: true
+      startup-delay-ms: 0
+
+logging:
+  level:
+    io.aegis: INFO
+    org.apache.ratis: INFO

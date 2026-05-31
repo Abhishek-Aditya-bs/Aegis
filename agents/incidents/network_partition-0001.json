@@ -1,0 +1,58 @@
+{
+  "id": "network_partition-0001",
+  "root_cause": "network_partition",
+  "classifier_label": "split_brain_risk",
+  "severity": "critical",
+  "synthetic": true,
+  "notes": "two leaders node1(t=30) + node3(t=31) after partition",
+  "observed_at": "2026-06-01T10:01:00Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "leader_changed",
+      "node": "node1",
+      "at": "2026-06-01T10:00:52Z",
+      "term": "30",
+      "previous_leader": "node1",
+      "new_leader": "node1"
+    },
+    {
+      "type": "leader_changed",
+      "node": "node3",
+      "at": "2026-06-01T10:00:56Z",
+      "term": "31",
+      "previous_leader": "node1",
+      "new_leader": "node3"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node3"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_term",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 30.0
+    },
+    {
+      "name": "aegis_raft_term",
+      "labels": {
+        "node": "node3"
+      },
+      "value": 31.0
+    }
+  ]
+}

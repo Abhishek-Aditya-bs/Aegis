@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # --------------------------------------------------------------- Java reactor
+  java:
+    name: Java · mvn verify (JDK 25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Cache local Maven repo
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-
+
+      - name: Build + test
+        run: mvn -B -ntp clean verify
+
+      - name: Upload JaCoCo reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-reports
+          path: |
+            core/target/site/jacoco/**
+            locks/target/site/jacoco/**
+            kv/target/site/jacoco/**
+            telemetry/target/site/jacoco/**
+            clients/java/target/site/jacoco/**
+          if-no-files-found: ignore
+
+      - name: Upload surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: '**/target/surefire-reports/**'
+          if-no-files-found: ignore
+
+  # --------------------------------------------------------------- Python agents (M6 + M7 + M8 + M9 smoke)
+  python-agents:
+    name: Python · pytest agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: agents/pyproject.toml
+
+      - name: Install agents package + dev deps
+        working-directory: agents
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run pytest
+        working-directory: agents
+        run: pytest -q
+
+  # --------------------------------------------------------------- Python client
+  python-client:
+    name: Python · pytest client SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: clients/python/pyproject.toml
+
+      - name: Install client + dev deps
+        working-directory: clients/python
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Regenerate proto stubs
+        working-directory: clients/python
+        run: make protos
+
+      - name: Run pytest
+        working-directory: clients/python
+        run: pytest -q
+
+  # --------------------------------------------------------------- Chaos shell scripts
+  chaos-shellcheck:
+    name: Chaos · shellcheck + bash -n
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: bash -n on every chaos script
+        run: |
+          set -euo pipefail
+          for s in chaos/*.sh; do
+            echo "==> bash -n $s"
+            bash -n "$s"
+          done
+
+      - name: shellcheck (warning-level, non-blocking on style)
+        run: |
+          set +e
+          shellcheck -S warning chaos/*.sh
+          exit 0
+
+  # --------------------------------------------------------------- Aggregate gate
+  ci-summary:
+    name: CI summary
+    needs: [java, python-agents, python-client, chaos-shellcheck]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Report
+        run: |
+          echo "java=${{ needs.java.result }}"
+          echo "python-agents=${{ needs.python-agents.result }}"
+          echo "python-client=${{ needs.python-client.result }}"
+          echo "chaos-shellcheck=${{ needs.chaos-shellcheck.result }}"
+          if [[ "${{ needs.java.result }}" != "success" || \
+                "${{ needs.python-agents.result }}" != "success" || \
+                "${{ needs.python-client.result }}" != "success" || \
+                "${{ needs.chaos-shellcheck.result }}" != "success" ]]; then
+            exit 1
+          fi

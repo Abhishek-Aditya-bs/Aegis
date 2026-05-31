@@ -1,0 +1,40 @@
+# Prometheus config for the AEGIS observability stack.
+# Scrapes the lock + kv 5-node clusters' Spring Boot Actuator endpoints.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: aegis-locks
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - host.docker.internal:8081
+          - host.docker.internal:8082
+          - host.docker.internal:8083
+          - host.docker.internal:8084
+          - host.docker.internal:8085
+        labels:
+          cluster: locks
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: 'host.docker.internal:(\d+)'
+        target_label: node
+        replacement: 'node${1}'
+
+  - job_name: aegis-kv
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - host.docker.internal:8181
+          - host.docker.internal:8182
+          - host.docker.internal:8183
+          - host.docker.internal:8184
+          - host.docker.internal:8185
+        labels:
+          cluster: kv
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: 'host.docker.internal:81(\d)\d'
+        target_label: node
+        replacement: 'node${1}'

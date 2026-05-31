@@ -1,0 +1,167 @@
+# -----------------------------------------------------------------------------
+# AEGIS — 5-node Raft cluster (M1) running the Lock + Lease service (M2).
+# Each node exposes:
+#   - HTTP   :808x (cluster status + actuator)
+#   - gRPC   :700x (LockService)
+#   - Ratis  :900x (cluster-internal)
+# Use `docker compose up --build` to bring up the cluster on a fresh machine.
+# -----------------------------------------------------------------------------
+
+x-aegis-common: &aegis-common
+  build:
+    context: .
+    dockerfile: locks/Dockerfile
+  restart: unless-stopped
+  environment:
+    AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
+    AEGIS_NODE1_HOST: node1
+    AEGIS_NODE1_PORT: "9001"
+    AEGIS_NODE2_HOST: node2
+    AEGIS_NODE2_PORT: "9001"
+    AEGIS_NODE3_HOST: node3
+    AEGIS_NODE3_PORT: "9001"
+    AEGIS_NODE4_HOST: node4
+    AEGIS_NODE4_PORT: "9001"
+    AEGIS_NODE5_HOST: node5
+    AEGIS_NODE5_PORT: "9001"
+    AEGIS_HTTP_PORT: "8080"
+    AEGIS_GRPC_PORT: "7001"
+    AEGIS_STORAGE_DIR: /data
+
+services:
+  node1:
+    <<: *aegis-common
+    container_name: aegis-node1
+    hostname: node1
+    environment:
+      AEGIS_NODE_ID: node1
+      AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
+      AEGIS_NODE1_HOST: node1
+      AEGIS_NODE1_PORT: "9001"
+      AEGIS_NODE2_HOST: node2
+      AEGIS_NODE2_PORT: "9001"
+      AEGIS_NODE3_HOST: node3
+      AEGIS_NODE3_PORT: "9001"
+      AEGIS_NODE4_HOST: node4
+      AEGIS_NODE4_PORT: "9001"
+      AEGIS_NODE5_HOST: node5
+      AEGIS_NODE5_PORT: "9001"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7001"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8081:8080"
+      - "7001:7001"
+    volumes:
+      - node1-data:/data
+
+  node2:
+    <<: *aegis-common
+    container_name: aegis-node2
+    hostname: node2
+    environment:
+      AEGIS_NODE_ID: node2
+      AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
+      AEGIS_NODE1_HOST: node1
+      AEGIS_NODE1_PORT: "9001"
+      AEGIS_NODE2_HOST: node2
+      AEGIS_NODE2_PORT: "9001"
+      AEGIS_NODE3_HOST: node3
+      AEGIS_NODE3_PORT: "9001"
+      AEGIS_NODE4_HOST: node4
+      AEGIS_NODE4_PORT: "9001"
+      AEGIS_NODE5_HOST: node5
+      AEGIS_NODE5_PORT: "9001"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7001"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8082:8080"
+      - "7002:7001"
+    volumes:
+      - node2-data:/data
+
+  node3:
+    <<: *aegis-common
+    container_name: aegis-node3
+    hostname: node3
+    environment:
+      AEGIS_NODE_ID: node3
+      AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
+      AEGIS_NODE1_HOST: node1
+      AEGIS_NODE1_PORT: "9001"
+      AEGIS_NODE2_HOST: node2
+      AEGIS_NODE2_PORT: "9001"
+      AEGIS_NODE3_HOST: node3
+      AEGIS_NODE3_PORT: "9001"
+      AEGIS_NODE4_HOST: node4
+      AEGIS_NODE4_PORT: "9001"
+      AEGIS_NODE5_HOST: node5
+      AEGIS_NODE5_PORT: "9001"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7001"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8083:8080"
+      - "7003:7001"
+    volumes:
+      - node3-data:/data
+
+  node4:
+    <<: *aegis-common
+    container_name: aegis-node4
+    hostname: node4
+    environment:
+      AEGIS_NODE_ID: node4
+      AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
+      AEGIS_NODE1_HOST: node1
+      AEGIS_NODE1_PORT: "9001"
+      AEGIS_NODE2_HOST: node2
+      AEGIS_NODE2_PORT: "9001"
+      AEGIS_NODE3_HOST: node3
+      AEGIS_NODE3_PORT: "9001"
+      AEGIS_NODE4_HOST: node4
+      AEGIS_NODE4_PORT: "9001"
+      AEGIS_NODE5_HOST: node5
+      AEGIS_NODE5_PORT: "9001"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7001"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8084:8080"
+      - "7004:7001"
+    volumes:
+      - node4-data:/data
+
+  node5:
+    <<: *aegis-common
+    container_name: aegis-node5
+    hostname: node5
+    environment:
+      AEGIS_NODE_ID: node5
+      AEGIS_GROUP_ID: "02511d47-d67c-49a3-9011-abb3109a0adc"
+      AEGIS_NODE1_HOST: node1
+      AEGIS_NODE1_PORT: "9001"
+      AEGIS_NODE2_HOST: node2
+      AEGIS_NODE2_PORT: "9001"
+      AEGIS_NODE3_HOST: node3
+      AEGIS_NODE3_PORT: "9001"
+      AEGIS_NODE4_HOST: node4
+      AEGIS_NODE4_PORT: "9001"
+      AEGIS_NODE5_HOST: node5
+      AEGIS_NODE5_PORT: "9001"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7001"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8085:8080"
+      - "7005:7001"
+    volumes:
+      - node5-data:/data
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:
+  node4-data:
+  node5-data:

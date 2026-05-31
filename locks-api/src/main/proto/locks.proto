@@ -1,0 +1,216 @@
+syntax = "proto3";
+
+package aegis.locks.v1;
+
+option java_multiple_files = true;
+option java_package = "io.aegis.locks.proto";
+option java_outer_classname = "LocksProto";
+
+// =================================================================
+// Public gRPC API
+// =================================================================
+
+service LockService {
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
+  rpc CloseSession(CloseSessionRequest) returns (CloseSessionResponse);
+  rpc AcquireLock(AcquireLockRequest) returns (AcquireLockResponse);
+  rpc ReleaseLock(ReleaseLockRequest) returns (ReleaseLockResponse);
+  rpc GetLock(GetLockRequest) returns (GetLockResponse);
+  rpc WatchLock(WatchLockRequest) returns (stream LockEvent);
+}
+
+message CreateSessionRequest {
+  int64 ttl_ms = 1;
+}
+message CreateSessionResponse {
+  string session_id = 1;
+  int64 expiry_epoch_ms = 2;
+  int64 ttl_ms = 3;
+}
+
+message RenewLeaseRequest {
+  string session_id = 1;
+}
+message RenewLeaseResponse {
+  bool found = 1;
+  int64 expiry_epoch_ms = 2;
+}
+
+message CloseSessionRequest {
+  string session_id = 1;
+}
+message CloseSessionResponse {
+  bool closed = 1;
+  int32 locks_released = 2;
+}
+
+message AcquireLockRequest {
+  string name = 1;
+  string session_id = 2;
+}
+
+enum AcquireOutcome {
+  ACQUIRE_OUTCOME_UNSPECIFIED = 0;
+  ACQUIRED = 1;
+  ALREADY_HELD_BY_SESSION = 2;
+  HELD_BY_OTHER = 3;
+  NO_SESSION = 4;
+}
+
+message AcquireLockResponse {
+  AcquireOutcome outcome = 1;
+  string holder_session_id = 2;
+  int64 fencing_token = 3;
+}
+
+message ReleaseLockRequest {
+  string name = 1;
+  string session_id = 2;
+}
+
+enum ReleaseOutcome {
+  RELEASE_OUTCOME_UNSPECIFIED = 0;
+  RELEASED = 1;
+  NOT_HELD_BY_SESSION = 2;
+  NOT_HELD = 3;
+}
+
+message ReleaseLockResponse {
+  ReleaseOutcome outcome = 1;
+}
+
+message GetLockRequest {
+  string name = 1;
+}
+message GetLockResponse {
+  bool held = 1;
+  string holder_session_id = 2;
+  int64 fencing_token = 3;
+  int64 acquired_epoch_ms = 4;
+}
+
+message WatchLockRequest {
+  string name = 1;
+}
+
+enum LockEventType {
+  LOCK_EVENT_UNSPECIFIED = 0;
+  ACQUIRED_EVENT = 1;
+  RELEASED_EVENT = 2;
+  EXPIRED_EVENT = 3;
+}
+
+message LockEvent {
+  LockEventType type = 1;
+  string name = 2;
+  string holder_session_id = 3;
+  int64 fencing_token = 4;
+  int64 timestamp_epoch_ms = 5;
+}
+
+// =================================================================
+// Internal command envelope (serialized into Raft log)
+// =================================================================
+
+message LockCommand {
+  int64 leader_timestamp_ms = 1;
+  oneof command {
+    CreateSessionCmd create_session = 2;
+    RenewLeaseCmd renew_lease = 3;
+    CloseSessionCmd close_session = 4;
+    AcquireLockCmd acquire = 5;
+    ReleaseLockCmd release = 6;
+    TickCmd tick = 7;
+  }
+}
+
+message CreateSessionCmd {
+  string session_id = 1;
+  int64 ttl_ms = 2;
+}
+message RenewLeaseCmd {
+  string session_id = 1;
+}
+message CloseSessionCmd {
+  string session_id = 1;
+}
+message AcquireLockCmd {
+  string name = 1;
+  string session_id = 2;
+}
+message ReleaseLockCmd {
+  string name = 1;
+  string session_id = 2;
+}
+message TickCmd {
+}
+
+// State machine result envelope
+message LockCommandResult {
+  repeated LockEvent emitted_events = 7;
+  oneof result {
+    CreateSessionResponse create_session = 1;
+    RenewLeaseResponse renew_lease = 2;
+    CloseSessionResponse close_session = 3;
+    AcquireLockResponse acquire = 4;
+    ReleaseLockResponse release = 5;
+    TickResult tick = 6;
+  }
+}
+
+message TickResult {
+  int32 sessions_expired = 1;
+  int32 locks_released = 2;
+}
+
+// =================================================================
+// Snapshot format
+// =================================================================
+
+message LockSnapshot {
+  repeated SessionSnapshot sessions = 1;
+  repeated LockSnapshotEntry locks = 2;
+  int64 last_applied_term = 3;
+  int64 last_applied_index = 4;
+}
+
+message SessionSnapshot {
+  string session_id = 1;
+  int64 ttl_ms = 2;
+  int64 expiry_epoch_ms = 3;
+}
+
+message LockSnapshotEntry {
+  string name = 1;
+  string session_id = 2;
+  int64 fencing_token = 3;
+  int64 acquired_epoch_ms = 4;
+}
+
+// =================================================================
+// Read-only query envelope
+// =================================================================
+
+message LockQuery {
+  oneof query {
+    GetLockRequest get_lock = 1;
+    GetSessionRequest get_session = 2;
+  }
+}
+
+message GetSessionRequest {
+  string session_id = 1;
+}
+message GetSessionResponse {
+  bool found = 1;
+  int64 expiry_epoch_ms = 2;
+  int64 ttl_ms = 3;
+}
+
+message LockQueryResult {
+  oneof result {
+    GetLockResponse get_lock = 1;
+    GetSessionResponse get_session = 2;
+  }
+}

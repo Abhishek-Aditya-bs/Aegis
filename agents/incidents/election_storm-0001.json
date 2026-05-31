@@ -1,0 +1,77 @@
+{
+  "id": "election_storm-0001",
+  "root_cause": "election_storm",
+  "classifier_label": "election_churn",
+  "severity": "critical",
+  "synthetic": true,
+  "notes": "6 term changes in 28s",
+  "observed_at": "2026-06-01T12:01:00Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "term_changed",
+      "node": "node1",
+      "at": "2026-06-01T12:00:32Z",
+      "previous_term": "20",
+      "new_term": "21"
+    },
+    {
+      "type": "term_changed",
+      "node": "node2",
+      "at": "2026-06-01T12:00:36.666667Z",
+      "previous_term": "21",
+      "new_term": "22"
+    },
+    {
+      "type": "term_changed",
+      "node": "node3",
+      "at": "2026-06-01T12:00:41.333333Z",
+      "previous_term": "22",
+      "new_term": "23"
+    },
+    {
+      "type": "term_changed",
+      "node": "node1",
+      "at": "2026-06-01T12:00:46Z",
+      "previous_term": "23",
+      "new_term": "24"
+    },
+    {
+      "type": "term_changed",
+      "node": "node2",
+      "at": "2026-06-01T12:00:50.666667Z",
+      "previous_term": "24",
+      "new_term": "25"
+    },
+    {
+      "type": "term_changed",
+      "node": "node3",
+      "at": "2026-06-01T12:00:55.333333Z",
+      "previous_term": "25",
+      "new_term": "26"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 0.0
+    },
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node2"
+      },
+      "value": 0.0
+    },
+    {
+      "name": "aegis_raft_term",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 27.0
+    }
+  ]
+}

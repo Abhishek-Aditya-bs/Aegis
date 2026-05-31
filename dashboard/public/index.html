@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AEGIS · Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink: #0b1020; --paper: #f4f6fb; --accent: #38bdf8; --warn: #f59e0b; --crit: #ef4444; --ok: #22c55e; }
+  html, body { background: var(--paper); }
+  body { font-family: 'Inter', system-ui, sans-serif; color: var(--ink); }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .pulse-leader { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); animation: pulse 2.4s infinite; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
+    70%  { box-shadow: 0 0 0 18px rgba(56, 189, 248, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+  }
+  .scrollbox::-webkit-scrollbar { width: 6px; }
+  .scrollbox::-webkit-scrollbar-thumb { background: rgba(11, 16, 32, 0.2); border-radius: 3px; }
+</style>
+</head>
+<body class="min-h-screen">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-8 w-8 rounded bg-slate-900 flex items-center justify-center">
+          <span class="mono text-sky-300 font-bold">Æ</span>
+        </div>
+        <div>
+          <div class="font-semibold leading-tight">AEGIS Dashboard</div>
+          <div class="text-[11px] text-slate-500 mono">M10 · operator view</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-slate-500">
+        <span id="cluster-badge" class="mono px-2 py-1 rounded bg-slate-100">cluster=…</span>
+        <span id="leader-badge" class="mono px-2 py-1 rounded bg-slate-100">leader=…</span>
+        <span id="updated-badge" class="mono px-2 py-1 rounded bg-slate-100">refresh …</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8 grid grid-cols-12 gap-6">
+    <!-- Cluster topology -->
+    <section class="col-span-12 lg:col-span-7">
+      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold">Cluster topology</h2>
+          <span class="text-xs mono text-slate-500">5-node Raft · <span id="quorum">…</span></span>
+        </div>
+        <div id="topology" class="grid grid-cols-5 gap-3"></div>
+        <div class="mt-4 text-xs text-slate-500">
+          Leader is highlighted in <span class="text-sky-500 font-medium">sky</span>. Offline nodes go red.
+          Each card shows <span class="mono">term</span> and the last applied log index.
+        </div>
+      </div>
+    </section>
+
+    <!-- Chaos events / annotations -->
+    <section class="col-span-12 lg:col-span-5">
+      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5 h-full">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold">Chaos overlay</h2>
+          <span class="text-xs text-slate-500">last <span id="chaos-count">0</span> events</span>
+        </div>
+        <ol id="chaos-list" class="space-y-2 text-sm mono scrollbox" style="max-height: 320px; overflow:auto;"></ol>
+      </div>
+    </section>
+
+    <!-- Telemetry stream -->
+    <section class="col-span-12 lg:col-span-7">
+      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold">Live telemetry stream</h2>
+          <span id="sse-state" class="text-xs mono text-slate-500">SSE connecting…</span>
+        </div>
+        <ol id="telemetry-list" class="space-y-1.5 text-xs mono scrollbox" style="max-height: 420px; overflow:auto;"></ol>
+      </div>
+    </section>
+
+    <!-- Anomalies feed (built from telemetry stream) -->
+    <section class="col-span-12 lg:col-span-5">
+      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold">Anomaly signals</h2>
+          <span class="text-xs text-slate-500">derived from the stream</span>
+        </div>
+        <ul id="anomaly-list" class="space-y-2 text-sm scrollbox" style="max-height: 420px; overflow:auto;"></ul>
+      </div>
+    </section>
+
+    <!-- Architecture sketch / invariant note -->
+    <section class="col-span-12">
+      <div class="bg-slate-900 text-slate-100 rounded-lg p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div>
+          <div class="text-xs uppercase tracking-widest text-sky-300 mb-1">Architectural invariant</div>
+          <div class="font-semibold text-lg">The LLM is never in the data path.</div>
+          <div class="text-sm text-slate-400 mt-1">M6 + M7 + M8 consume this dashboard's telemetry surface; they never write to the cluster directly.</div>
+        </div>
+        <div class="text-xs mono text-slate-400 leading-relaxed">
+          <div><span class="text-emerald-300">data plane</span> · Apache Ratis · Java 25 · gRPC + Protobuf</div>
+          <div><span class="text-sky-300">control plane</span> · Python · LangGraph · Claude Agent SDK</div>
+          <div><span class="text-amber-300">mutation pathway</span> · PRs (M7) + Issues (M8) only · human review gate</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-6 pb-12 text-xs text-slate-500 mono">
+    AEGIS · Self-Healing Distributed Coordination Service · M10 dashboard ·
+    <a class="underline" href="https://github.com/abhishek-aditya/AEGIS">source</a>
+  </footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const POLL_MS = 2500;
+  const MAX_TELEMETRY = 80;
+  const MAX_ANOMALIES = 12;
+  const anomalyWindow = [];
+
+  function severityFor(eventType, fields) {
+    if (eventType === 'leader_changed' || eventType === 'snapshot_installed') return 'warn';
+    if (eventType === 'term_changed') return 'warn';
+    if (eventType === 'log_lag_sampled') {
+      try {
+        const lags = JSON.parse(fields.follower_lags || '[]');
+        const max = lags.reduce((m, l) => Math.max(m, Number(l.lag || 0)), 0);
+        if (max >= 200) return 'crit';
+        if (max >= 50) return 'warn';
+      } catch {}
+      return 'info';
+    }
+    return 'info';
+  }
+
+  function setBadge(el, text, tone) {
+    el.textContent = text;
+    el.className = 'mono px-2 py-1 rounded';
+    if (tone === 'ok')   el.classList.add('bg-emerald-100', 'text-emerald-700');
+    else if (tone === 'warn') el.classList.add('bg-amber-100', 'text-amber-700');
+    else if (tone === 'crit') el.classList.add('bg-rose-100', 'text-rose-700');
+    else el.classList.add('bg-slate-100', 'text-slate-700');
+  }
+
+  function fmtTs(iso) {
+    if (!iso) return '';
+    try { return new Date(iso).toISOString().substring(11, 19); }
+    catch { return iso; }
+  }
+
+  // -------- topology --------
+  async function refreshCluster() {
+    try {
+      const r = await fetch('/api/cluster');
+      const data = await r.json();
+      setBadge($('cluster-badge'), `cluster=${data.cluster}`, 'ok');
+      const onlineCount = data.nodes.filter((n) => n.online).length;
+      const quorum = Math.floor(data.nodes.length / 2) + 1;
+      $('quorum').textContent = `${onlineCount}/${data.nodes.length} online (quorum=${quorum})`;
+      const leaderId = data.leaderId;
+      setBadge($('leader-badge'), `leader=${leaderId || '—'}`, leaderId ? 'ok' : 'warn');
+      setBadge($('updated-badge'), `refreshed ${fmtTs(data.observedAt)}`, 'ok');
+
+      $('topology').innerHTML = data.nodes.map((n) => {
+        const role = n.role || (n.online ? '?' : 'offline');
+        const isLeader = leaderId && n.id === leaderId;
+        const bg = !n.online ? 'bg-rose-50 border-rose-300 text-rose-700'
+                : isLeader ? 'bg-sky-50 border-sky-400 text-sky-900 pulse-leader'
+                : 'bg-white border-slate-200 text-slate-700';
+        const term = (n.lastAppliedTerm ?? -1) >= 0 ? n.lastAppliedTerm : '–';
+        const idx = (n.lastAppliedIndex ?? -1) >= 0 ? n.lastAppliedIndex : '–';
+        return `<div class="border rounded-lg p-4 ${bg}">
+          <div class="text-xs uppercase tracking-wider opacity-75">${role}</div>
+          <div class="font-semibold mt-1">${n.id}</div>
+          <div class="text-xs mono mt-2 opacity-75">term ${term}</div>
+          <div class="text-xs mono opacity-75">idx&nbsp; ${idx}</div>
+          <div class="text-[10px] mono mt-2 opacity-50">:${n.port}</div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      setBadge($('cluster-badge'), 'cluster=err', 'crit');
+      setBadge($('leader-badge'), 'leader=?', 'crit');
+    }
+  }
+
+  // -------- chaos overlay --------
+  async function refreshChaos() {
+    try {
+      const r = await fetch('/api/chaos');
+      const data = await r.json();
+      $('chaos-count').textContent = data.events.length;
+      if (!data.events.length) {
+        $('chaos-list').innerHTML = `<li class="text-slate-400">no chaos events recorded — run <span class="mono">make chaos-dry</span> or <span class="mono">chaos/*.sh</span></li>`;
+        return;
+      }
+      $('chaos-list').innerHTML = data.events.slice(0, 30).map((e) => {
+        const tone = e.phase === 'start' ? 'border-amber-400 text-amber-700 bg-amber-50' : 'border-slate-200 text-slate-600';
+        return `<li class="border-l-4 ${tone} pl-2">
+          <div class="text-xs">${fmtTs(e.at)} · <strong>${e.scenario}</strong> · ${e.phase}${e.result ? ' · '+e.result : ''}</div>
+          ${e.args ? `<pre class="text-[10px] text-slate-500 overflow-x-auto">${escapeHtml(JSON.stringify(e.args))}</pre>` : ''}
+        </li>`;
+      }).join('');
+    } catch (e) {
+      $('chaos-list').innerHTML = `<li class="text-slate-400">chaos endpoint unavailable</li>`;
+    }
+  }
+
+  // -------- telemetry SSE --------
+  function startTelemetry() {
+    const es = new EventSource('/api/telemetry/stream');
+    es.addEventListener('hello', () => setBadge($('sse-state'), 'SSE live', 'ok'));
+    es.addEventListener('error', () => setBadge($('sse-state'), 'SSE retrying…', 'warn'));
+    es.addEventListener('telemetry', (msg) => {
+      try {
+        const data = JSON.parse(msg.data);
+        addTelemetryRow(data);
+        maybeAddAnomaly(data);
+      } catch {}
+    });
+  }
+
+  function addTelemetryRow({ id, fields }) {
+    const list = $('telemetry-list');
+    const type = fields.type || '?';
+    const node = fields.node || '?';
+    const sev = severityFor(type, fields);
+    const tone = sev === 'crit' ? 'text-rose-600'
+              : sev === 'warn' ? 'text-amber-600'
+              : 'text-slate-700';
+    const li = document.createElement('li');
+    li.className = `${tone} flex gap-3`;
+    li.innerHTML = `
+      <span class="text-slate-400">${fmtTs(fields.at)}</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] pt-0.5">${type}</span>
+      <span class="text-slate-500">node=${node}</span>
+      <span class="truncate text-slate-500">${escapeHtml(extras(type, fields))}</span>
+    `;
+    list.prepend(li);
+    while (list.childElementCount > MAX_TELEMETRY) list.removeChild(list.lastChild);
+  }
+
+  function extras(type, f) {
+    if (type === 'leader_changed') return `${f.previous_leader || '?'} → ${f.new_leader || '?'} @term ${f.term}`;
+    if (type === 'term_changed') return `${f.previous_term || '?'} → ${f.new_term || '?'}`;
+    if (type === 'role_changed') return `${f.previous_role || '?'} → ${f.new_role || '?'} @term ${f.term}`;
+    if (type === 'snapshot_installed') return `index=${f.index} term=${f.term}`;
+    if (type === 'log_lag_sampled') {
+      try {
+        const lags = JSON.parse(f.follower_lags || '[]');
+        const sorted = lags.sort((a,b) => Number(b.lag) - Number(a.lag));
+        const top = sorted.slice(0, 3).map((l) => `${l.id}:${l.lag}`).join(' ');
+        return `commit=${f.commit_index} worst=${top || '—'}`;
+      } catch { return `commit=${f.commit_index}`; }
+    }
+    return '';
+  }
+
+  function maybeAddAnomaly({ fields }) {
+    // Rolling 60s window over the SSE feed, applying a tiny subset of the
+    // M6 rules so the dashboard can flag without a separate classifier
+    // process. Real M6 anomalies arrive on a different channel.
+    anomalyWindow.push({ at: Date.now(), type: fields.type, fields });
+    const cutoff = Date.now() - 60_000;
+    while (anomalyWindow.length && anomalyWindow[0].at < cutoff) anomalyWindow.shift();
+
+    const termChanges = anomalyWindow.filter((x) => x.type === 'term_changed').length;
+    const leaderChanges = anomalyWindow.filter((x) => x.type === 'leader_changed').length;
+    const lags = anomalyWindow.filter((x) => x.type === 'log_lag_sampled')
+      .flatMap((x) => {
+        try { return JSON.parse(x.fields.follower_lags || '[]'); } catch { return []; }
+      })
+      .map((l) => Number(l.lag));
+    const worstLag = lags.length ? Math.max(...lags) : 0;
+
+    let signal = null;
+    if (worstLag >= 200) signal = { kind: 'slow_follower', severity: 'critical', detail: `worst follower lag=${worstLag}` };
+    else if (worstLag >= 50) signal = { kind: 'slow_follower', severity: 'warning', detail: `worst follower lag=${worstLag}` };
+    else if (termChanges >= 6 || leaderChanges >= 6) signal = { kind: 'election_churn', severity: 'critical', detail: `${termChanges} term changes / ${leaderChanges} leader changes in 60s` };
+    else if (termChanges >= 3 || leaderChanges >= 3) signal = { kind: 'election_churn', severity: 'warning', detail: `${termChanges} term changes / ${leaderChanges} leader changes in 60s` };
+    if (!signal) return;
+
+    const list = $('anomaly-list');
+    const tone = signal.severity === 'critical' ? 'bg-rose-50 border-rose-300 text-rose-800'
+                                                 : 'bg-amber-50 border-amber-300 text-amber-800';
+    const li = document.createElement('li');
+    li.className = `border ${tone} rounded-md px-3 py-2`;
+    li.innerHTML = `
+      <div class="text-xs uppercase tracking-wider">${signal.severity}</div>
+      <div class="font-medium">${signal.kind.replace(/_/g, ' ')}</div>
+      <div class="text-xs mono opacity-70 mt-0.5">${escapeHtml(signal.detail)}</div>
+      <div class="text-[10px] mono opacity-50 mt-0.5">${new Date().toLocaleTimeString()}</div>
+    `;
+    list.prepend(li);
+    while (list.childElementCount > MAX_ANOMALIES) list.removeChild(list.lastChild);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  refreshCluster();
+  refreshChaos();
+  setInterval(refreshCluster, POLL_MS);
+  setInterval(refreshChaos, POLL_MS * 2);
+  startTelemetry();
+})();
+</script>
+</body>
+</html>

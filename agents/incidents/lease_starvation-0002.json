@@ -1,0 +1,41 @@
+{
+  "id": "lease_starvation-0002",
+  "root_cause": "lease_starvation",
+  "classifier_label": "lease_starvation",
+  "severity": "critical",
+  "synthetic": true,
+  "notes": "120 expirations vs 20 renewals in 30s",
+  "observed_at": "2026-06-01T13:02:00Z",
+  "window_seconds": 30.0,
+  "events": [],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_lease_renewals_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 20.0
+    },
+    {
+      "name": "aegis_lease_expirations_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 120.0
+    },
+    {
+      "name": "aegis_lock_releases_by_expiry_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 120.0
+    }
+  ]
+}

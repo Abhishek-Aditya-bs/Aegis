@@ -1,0 +1,57 @@
+# AEGIS observability stack — Prometheus, Grafana, Redis.
+# Stand this up alongside `docker-compose.yml` or `docker-compose.kv.yml` to
+# scrape metrics + tail the Redis Streams event log.
+#
+#   docker compose -f docker-compose.yml -f observability/docker-compose.yml up --build
+#
+# Grafana: http://localhost:3000 (admin / admin)
+# Prometheus: http://localhost:9090
+# Redis: redis://localhost:6379
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: aegis-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=24h"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: aegis-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: aegis-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  redis-data:

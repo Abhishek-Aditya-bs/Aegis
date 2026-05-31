@@ -1,0 +1,55 @@
+{
+  "id": "seed-lease_starvation",
+  "root_cause": "lease_starvation",
+  "classifier_label": "lease_starvation",
+  "severity": "warning",
+  "synthetic": false,
+  "notes": "hand-authored seed fixture lease_starvation.json",
+  "observed_at": "2026-05-26T12:00:30Z",
+  "window_seconds": 30.0,
+  "events": [],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_lease_renewals_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 38.0
+    },
+    {
+      "name": "aegis_lease_renewals_total",
+      "labels": {
+        "node": "node2"
+      },
+      "value": 38.0
+    },
+    {
+      "name": "aegis_lease_expirations_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 84.0
+    },
+    {
+      "name": "aegis_lease_expirations_total",
+      "labels": {
+        "node": "node2"
+      },
+      "value": 84.0
+    },
+    {
+      "name": "aegis_lock_releases_by_expiry_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 84.0
+    }
+  ]
+}

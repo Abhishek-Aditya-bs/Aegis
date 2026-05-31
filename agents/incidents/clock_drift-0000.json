@@ -1,0 +1,44 @@
+{
+  "id": "clock_drift-0000",
+  "root_cause": "clock_drift",
+  "classifier_label": "clock_skew",
+  "severity": "warning",
+  "synthetic": true,
+  "notes": "node3 clock 900ms ahead",
+  "observed_at": "2026-06-01T11:00:00Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "role_changed",
+      "node": "node1",
+      "at": "2026-06-01T10:59:52Z",
+      "term": "12",
+      "previous_role": "FOLLOWER",
+      "new_role": "FOLLOWER"
+    },
+    {
+      "type": "role_changed",
+      "node": "node3",
+      "at": "2026-06-01T11:00:00.900000Z",
+      "term": "12",
+      "previous_role": "FOLLOWER",
+      "new_role": "FOLLOWER"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node3"
+      },
+      "value": 0.0
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "seed-slow_follower",
+  "root_cause": "slow_follower_disk",
+  "classifier_label": "slow_follower",
+  "severity": "warning",
+  "synthetic": false,
+  "notes": "hand-authored seed fixture slow_follower.json",
+  "observed_at": "2026-05-26T12:00:30Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "log_lag_sampled",
+      "node": "node1",
+      "at": "2026-05-26T12:00:05Z",
+      "commit_index": "12450",
+      "follower_lags": "[{\"id\":\"node2\",\"match_index\":12449,\"lag\":1},{\"id\":\"node3\",\"match_index\":12030,\"lag\":420},{\"id\":\"node4\",\"match_index\":12450,\"lag\":0},{\"id\":\"node5\",\"match_index\":12448,\"lag\":2}]"
+    },
+    {
+      "type": "log_lag_sampled",
+      "node": "node1",
+      "at": "2026-05-26T12:00:15Z",
+      "commit_index": "12600",
+      "follower_lags": "[{\"id\":\"node2\",\"match_index\":12599,\"lag\":1},{\"id\":\"node3\",\"match_index\":12180,\"lag\":420},{\"id\":\"node4\",\"match_index\":12600,\"lag\":0},{\"id\":\"node5\",\"match_index\":12598,\"lag\":2}]"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node2"
+      },
+      "value": 0.0
+    },
+    {
+      "name": "aegis_raft_log_lag",
+      "labels": {
+        "node": "node1",
+        "follower": "node2"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_log_lag",
+      "labels": {
+        "node": "node1",
+        "follower": "node3"
+      },
+      "value": 420.0
+    },
+    {
+      "name": "aegis_raft_log_lag",
+      "labels": {
+        "node": "node1",
+        "follower": "node4"
+      },
+      "value": 0.0
+    },
+    {
+      "name": "aegis_raft_log_lag",
+      "labels": {
+        "node": "node1",
+        "follower": "node5"
+      },
+      "value": 2.0
+    }
+  ]
+}

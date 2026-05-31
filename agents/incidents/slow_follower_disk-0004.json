@@ -1,0 +1,36 @@
+{
+  "id": "slow_follower_disk-0004",
+  "root_cause": "slow_follower_disk",
+  "classifier_label": "slow_follower",
+  "severity": "critical",
+  "synthetic": true,
+  "notes": "single follower node3 disk-bound, lag=520",
+  "observed_at": "2026-06-01T09:04:00Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "log_lag_sampled",
+      "node": "node1",
+      "at": "2026-06-01T09:03:50Z",
+      "commit_index": "50100",
+      "follower_lags": "[{\"id\": \"node2\", \"match_index\": 50000, \"lag\": 1}, {\"id\": \"node3\", \"match_index\": 50000, \"lag\": 520}, {\"id\": \"node4\", \"match_index\": 50000, \"lag\": 2}, {\"id\": \"node5\", \"match_index\": 50000, \"lag\": 1}]"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_log_lag",
+      "labels": {
+        "node": "node1",
+        "follower": "node3"
+      },
+      "value": 520.0
+    }
+  ]
+}

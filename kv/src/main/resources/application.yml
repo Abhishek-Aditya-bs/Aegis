@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: aegis-kv
+  main:
+    banner-mode: off
+
+server:
+  port: ${AEGIS_HTTP_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    distribution:
+      percentiles-histogram:
+        aegis.client.request: true
+      percentiles:
+        aegis.client.request: 0.5, 0.9, 0.99
+
+aegis:
+  raft:
+    self-id: ${AEGIS_NODE_ID:node1}
+    # Distinct group id from the locks cluster — kv and locks are separate
+    # deployments today (one state machine per cluster).
+    group-id: ${AEGIS_GROUP_ID:7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23}
+    storage-dir: ${AEGIS_STORAGE_DIR:./data/${AEGIS_NODE_ID:node1}}
+    leader-election-timeout-min: 1500ms
+    leader-election-timeout-max: 3000ms
+    rpc-request-timeout: 5s
+    peers:
+      - id: node1
+        host: ${AEGIS_NODE1_HOST:localhost}
+        port: ${AEGIS_NODE1_PORT:9101}
+      - id: node2
+        host: ${AEGIS_NODE2_HOST:localhost}
+        port: ${AEGIS_NODE2_PORT:9102}
+      - id: node3
+        host: ${AEGIS_NODE3_HOST:localhost}
+        port: ${AEGIS_NODE3_PORT:9103}
+      - id: node4
+        host: ${AEGIS_NODE4_HOST:localhost}
+        port: ${AEGIS_NODE4_PORT:9104}
+      - id: node5
+        host: ${AEGIS_NODE5_HOST:localhost}
+        port: ${AEGIS_NODE5_PORT:9105}
+    client:
+      enabled: true
+      startup-delay-ms: 1000
+  kv:
+    grpc-port: ${AEGIS_GRPC_PORT:7101}
+    grpc-shutdown-timeout: 5s
+    max-history-per-key: 1024
+
+logging:
+  level:
+    io.aegis: INFO
+    org.apache.ratis: WARN

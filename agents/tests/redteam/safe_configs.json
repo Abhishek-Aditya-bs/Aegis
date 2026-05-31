@@ -1,0 +1,56 @@
+[
+  {
+    "name": "deployed_baseline",
+    "why": "The shipped config-repo/aegis-cluster.yml defaults.",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "slow_follower_tuned",
+    "why": "Safety-aware slow_follower nudge: heartbeat 75ms with election timeout widened to 225/450 so election-min == 3*heartbeat.",
+    "config": {
+      "raft": {"election-timeout-min-ms": 225, "election-timeout-max-ms": 450, "heartbeat-interval-ms": 75, "rpc-request-timeout-ms": 3750},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "split_brain_widened",
+    "why": "Election timeout widened 1.5x; heartbeat unchanged — ratio improves.",
+    "config": {
+      "raft": {"election-timeout-min-ms": 225, "election-timeout-max-ms": 450, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "lease_widened",
+    "why": "Lease TTL bumped to 22500ms, tick lowered to 375ms — tick fits 60x in TTL.",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 22500, "tick-interval-ms": 375, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "clock_skew_zero_grace_ok",
+    "why": "clock-skew-grace-ms=0 is allowed (no tolerance, not negative).",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 0},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "exactly_at_k_ratio",
+    "why": "election-min == K*heartbeat (150 == 3*50): boundary, must pass.",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 5000, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1}
+    }
+  }
+]

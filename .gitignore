@@ -1,0 +1,33 @@
+target/
+data/
+*.class
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.flattened-pom.xml
+
+# Python (agents/)
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+
+# Node (dashboard/, website/)
+node_modules/
+
+# Chaos harness runtime event log — would misrepresent cluster state if committed
+chaos/events.jsonl
+
+# Planning / design docs — used only during implementation, not part of the public repo
+DESIGN.md
+progress.md
+scratchpad.md
+spec.md
+
+# Local tooling, editor, and runtime state (may contain account info / secrets)
+.claude/
+.wrangler/

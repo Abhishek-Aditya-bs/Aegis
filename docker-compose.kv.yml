@@ -1,0 +1,170 @@
+# -----------------------------------------------------------------------------
+# AEGIS — 5-node Raft cluster (M1) running the K-V Configuration Store (M3).
+# Sibling to docker-compose.yml (which runs the lock service). Run them in
+# separate networks if you want both up at once.
+#
+# Each node exposes:
+#   - HTTP   :818x (cluster status + actuator)
+#   - gRPC   :710x (KvService)
+#   - Ratis  :9101 (cluster-internal)
+# Use `docker compose -f docker-compose.kv.yml up --build`.
+# -----------------------------------------------------------------------------
+
+x-aegis-kv-common: &aegis-kv-common
+  build:
+    context: .
+    dockerfile: kv/Dockerfile
+  restart: unless-stopped
+  environment:
+    AEGIS_GROUP_ID: "7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23"
+    AEGIS_NODE1_HOST: kv-node1
+    AEGIS_NODE1_PORT: "9101"
+    AEGIS_NODE2_HOST: kv-node2
+    AEGIS_NODE2_PORT: "9101"
+    AEGIS_NODE3_HOST: kv-node3
+    AEGIS_NODE3_PORT: "9101"
+    AEGIS_NODE4_HOST: kv-node4
+    AEGIS_NODE4_PORT: "9101"
+    AEGIS_NODE5_HOST: kv-node5
+    AEGIS_NODE5_PORT: "9101"
+    AEGIS_HTTP_PORT: "8080"
+    AEGIS_GRPC_PORT: "7101"
+    AEGIS_STORAGE_DIR: /data
+
+services:
+  kv-node1:
+    <<: *aegis-kv-common
+    container_name: aegis-kv-node1
+    hostname: kv-node1
+    environment:
+      AEGIS_NODE_ID: node1
+      AEGIS_GROUP_ID: "7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23"
+      AEGIS_NODE1_HOST: kv-node1
+      AEGIS_NODE1_PORT: "9101"
+      AEGIS_NODE2_HOST: kv-node2
+      AEGIS_NODE2_PORT: "9101"
+      AEGIS_NODE3_HOST: kv-node3
+      AEGIS_NODE3_PORT: "9101"
+      AEGIS_NODE4_HOST: kv-node4
+      AEGIS_NODE4_PORT: "9101"
+      AEGIS_NODE5_HOST: kv-node5
+      AEGIS_NODE5_PORT: "9101"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7101"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8181:8080"
+      - "7101:7101"
+    volumes:
+      - kv-node1-data:/data
+
+  kv-node2:
+    <<: *aegis-kv-common
+    container_name: aegis-kv-node2
+    hostname: kv-node2
+    environment:
+      AEGIS_NODE_ID: node2
+      AEGIS_GROUP_ID: "7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23"
+      AEGIS_NODE1_HOST: kv-node1
+      AEGIS_NODE1_PORT: "9101"
+      AEGIS_NODE2_HOST: kv-node2
+      AEGIS_NODE2_PORT: "9101"
+      AEGIS_NODE3_HOST: kv-node3
+      AEGIS_NODE3_PORT: "9101"
+      AEGIS_NODE4_HOST: kv-node4
+      AEGIS_NODE4_PORT: "9101"
+      AEGIS_NODE5_HOST: kv-node5
+      AEGIS_NODE5_PORT: "9101"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7101"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8182:8080"
+      - "7102:7101"
+    volumes:
+      - kv-node2-data:/data
+
+  kv-node3:
+    <<: *aegis-kv-common
+    container_name: aegis-kv-node3
+    hostname: kv-node3
+    environment:
+      AEGIS_NODE_ID: node3
+      AEGIS_GROUP_ID: "7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23"
+      AEGIS_NODE1_HOST: kv-node1
+      AEGIS_NODE1_PORT: "9101"
+      AEGIS_NODE2_HOST: kv-node2
+      AEGIS_NODE2_PORT: "9101"
+      AEGIS_NODE3_HOST: kv-node3
+      AEGIS_NODE3_PORT: "9101"
+      AEGIS_NODE4_HOST: kv-node4
+      AEGIS_NODE4_PORT: "9101"
+      AEGIS_NODE5_HOST: kv-node5
+      AEGIS_NODE5_PORT: "9101"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7101"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8183:8080"
+      - "7103:7101"
+    volumes:
+      - kv-node3-data:/data
+
+  kv-node4:
+    <<: *aegis-kv-common
+    container_name: aegis-kv-node4
+    hostname: kv-node4
+    environment:
+      AEGIS_NODE_ID: node4
+      AEGIS_GROUP_ID: "7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23"
+      AEGIS_NODE1_HOST: kv-node1
+      AEGIS_NODE1_PORT: "9101"
+      AEGIS_NODE2_HOST: kv-node2
+      AEGIS_NODE2_PORT: "9101"
+      AEGIS_NODE3_HOST: kv-node3
+      AEGIS_NODE3_PORT: "9101"
+      AEGIS_NODE4_HOST: kv-node4
+      AEGIS_NODE4_PORT: "9101"
+      AEGIS_NODE5_HOST: kv-node5
+      AEGIS_NODE5_PORT: "9101"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7101"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8184:8080"
+      - "7104:7101"
+    volumes:
+      - kv-node4-data:/data
+
+  kv-node5:
+    <<: *aegis-kv-common
+    container_name: aegis-kv-node5
+    hostname: kv-node5
+    environment:
+      AEGIS_NODE_ID: node5
+      AEGIS_GROUP_ID: "7c1f3a2e-9b66-4b80-bcf3-2a4c9e4d1f23"
+      AEGIS_NODE1_HOST: kv-node1
+      AEGIS_NODE1_PORT: "9101"
+      AEGIS_NODE2_HOST: kv-node2
+      AEGIS_NODE2_PORT: "9101"
+      AEGIS_NODE3_HOST: kv-node3
+      AEGIS_NODE3_PORT: "9101"
+      AEGIS_NODE4_HOST: kv-node4
+      AEGIS_NODE4_PORT: "9101"
+      AEGIS_NODE5_HOST: kv-node5
+      AEGIS_NODE5_PORT: "9101"
+      AEGIS_HTTP_PORT: "8080"
+      AEGIS_GRPC_PORT: "7101"
+      AEGIS_STORAGE_DIR: /data
+    ports:
+      - "8185:8080"
+      - "7105:7101"
+    volumes:
+      - kv-node5-data:/data
+
+volumes:
+  kv-node1-data:
+  kv-node2-data:
+  kv-node3-data:
+  kv-node4-data:
+  kv-node5-data:

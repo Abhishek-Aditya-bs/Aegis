@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel", "grpcio-tools>=1.68", "protobuf>=5.26,<7"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-client"
+version = "0.1.0"
+description = "Idiomatic Python client for the AEGIS distributed coordination service (M4)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Abhishek Aditya", email = "abhishek.aditya10@gmail.com" }]
+dependencies = [
+    "grpcio>=1.68",
+    "protobuf>=5.26,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "grpcio-tools>=1.68",
+]
+
+[project.scripts]
+aegis-lock-example = "aegis_client.examples.lock_example:main"
+aegis-kv-example = "aegis_client.examples.kv_example:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

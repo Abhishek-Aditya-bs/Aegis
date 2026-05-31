@@ -1,0 +1,15 @@
+{
+  "label": "split_brain_risk",
+  "observed_at": "2026-05-26T12:00:30Z",
+  "window_seconds": 30,
+  "events": [],
+  "metrics": [
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node1"}, "value": 1.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node2"}, "value": 0.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node3"}, "value": 1.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node4"}, "value": 0.0},
+    {"name": "aegis_raft_is_leader", "labels": {"node": "node5"}, "value": 0.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node1"}, "value": 17.0},
+    {"name": "aegis_raft_term", "labels": {"node": "node3"}, "value": 18.0}
+  ]
+}

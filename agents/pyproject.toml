@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-agents"
+version = "0.1.0"
+description = "Control-plane agents for the AEGIS distributed coordination service (M6 classifier + M7 proposer)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Abhishek Aditya", email = "abhishek.aditya10@gmail.com" }]
+dependencies = [
+    "langgraph>=0.2.40",
+    "redis>=5.0",
+    "PyYAML>=6.0",
+    "PyGithub>=2.4",
+    "requests>=2.32",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "responses>=0.25",
+]
+# Optional: enables the `--use-claude` LLM-narrated postmortem strategy (M8).
+# The default template strategy needs none of this — install with
+# `pip install -e ".[claude]"` only when you want LLM narration.
+claude = [
+    "anthropic>=0.40",
+]
+
+[project.scripts]
+aegis-classifier = "aegis_agents.classifier.runner:main"
+aegis-proposer = "aegis_agents.proposer.runner:main"
+aegis-postmortem = "aegis_agents.postmortem.runner:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

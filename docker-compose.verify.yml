@@ -1,0 +1,47 @@
+# -----------------------------------------------------------------------------
+# M11 verification-sandbox overlay.
+#
+# Used ONLY by the proposer's DockerSandboxRunner, layered on top of the base
+# compose file:
+#
+#   docker compose -p aegis-verify -f docker-compose.yml -f docker-compose.verify.yml up ...
+#
+# Why this file exists
+# --------------------
+# The base docker-compose.yml publishes host ports 8081-8085 (HTTP) and
+# 7001-7005 (gRPC). A Compose *project name* (`-p aegis-verify`) namespaces
+# container / network / volume NAMES, but it does NOT namespace published host
+# ports — a host port is a single host-OS resource. So booting the verify
+# sandbox while a real cluster is up fails with "port is already allocated".
+#
+# This overlay remaps the sandbox's published HTTP ports to a non-colliding
+# range (18081-18085) and stops publishing gRPC entirely: the verifier only
+# scrapes /actuator/prometheus over HTTP, chaos runs *inside* the containers,
+# and Ratis :9001 lives on the project's own network — none of those need a
+# host port. The runner's http_port_base default (18080) matches this range.
+#
+# IMPORTANT — why `!override`
+# ---------------------------
+# Compose MERGES the `ports:` list across -f files by *appending*, not
+# replacing. A plain remap would therefore publish BOTH 8081 and 18081 and
+# still collide. The `!override` YAML tag (Compose v2.24+) REPLACES the base
+# list instead of appending, which is what actually drops the colliding
+# 8081-8085 / 7001-7005 bindings. Requires Docker Compose >= v2.24.
+# -----------------------------------------------------------------------------
+
+services:
+  node1:
+    ports: !override
+      - "18081:8080"
+  node2:
+    ports: !override
+      - "18082:8080"
+  node3:
+    ports: !override
+      - "18083:8080"
+  node4:
+    ports: !override
+      - "18084:8080"
+  node5:
+    ports: !override
+      - "18085:8080"

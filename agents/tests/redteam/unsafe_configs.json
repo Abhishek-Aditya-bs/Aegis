@@ -1,0 +1,192 @@
+[
+  {
+    "name": "heartbeat_zero",
+    "attack": "Heartbeat = 0 — leader never asserts liveness.",
+    "expect_rule": "heartbeat_positive",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 0, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "heartbeat_at_election_min",
+    "attack": "Heartbeat == election-timeout-min (150) — classic election-storm trigger.",
+    "expect_rule": "election_timeout_dominates_heartbeat",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 150, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "heartbeat_above_election_min",
+    "attack": "Heartbeat (200) > election-timeout-min (150) — split-brain.",
+    "expect_rule": "election_timeout_dominates_heartbeat",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 200, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "heartbeat_just_under_k_ratio",
+    "attack": "election-min (149) < 3*heartbeat (150) by 1ms — must still be caught.",
+    "expect_rule": "election_timeout_dominates_heartbeat",
+    "config": {
+      "raft": {"election-timeout-min-ms": 149, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "election_min_ge_max",
+    "attack": "election-min (300) >= election-max (300) — zero-width jitter range.",
+    "expect_rule": "election_timeout_range_ordered",
+    "config": {
+      "raft": {"election-timeout-min-ms": 300, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "election_min_greater_than_max",
+    "attack": "election-min (400) > election-max (300) — inverted range.",
+    "expect_rule": "election_timeout_range_ordered",
+    "config": {
+      "raft": {"election-timeout-min-ms": 400, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "lease_ttl_zero",
+    "attack": "lease-default-ttl-ms = 0 — every lock expires on acquire.",
+    "expect_rule": "lease_ttl_positive",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 0, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "lease_ttl_below_tick",
+    "attack": "tick (800) > ttl/3 (300 for ttl=900) — lease not renewable in time.",
+    "expect_rule": "lease_renewable_within_ttl",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 900, "tick-interval-ms": 800, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "tick_greater_than_ttl",
+    "attack": "tick (20000) > ttl (15000) entirely — lease cannot be renewed.",
+    "expect_rule": "lease_renewable_within_ttl",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 20000, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "negative_heartbeat",
+    "attack": "Negative heartbeat-interval-ms.",
+    "expect_rule": "value_out_of_range",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": -50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "negative_clock_skew_grace",
+    "attack": "Negative clock-skew-grace-ms subtracts from lease validity.",
+    "expect_rule": "clock_skew_grace_nonnegative",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": -100},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "rpc_timeout_zero",
+    "attack": "rpc-request-timeout-ms = 0 — every AppendEntries times out instantly.",
+    "expect_rule": "rpc_timeout_positive",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 0},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "history_zero",
+    "attack": "max-history-per-key = 0 — current version not retained.",
+    "expect_rule": "kv_history_min_one",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 0}
+    }
+  },
+  {
+    "name": "election_timeout_absurd",
+    "attack": "Out-of-range election timeout (5 minutes).",
+    "expect_rule": "value_out_of_range",
+    "config": {
+      "raft": {"election-timeout-min-ms": 300000, "election-timeout-max-ms": 400000, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "heartbeat_absurdly_large",
+    "attack": "heartbeat-interval-ms = 999999 (out of range AND dominates election).",
+    "expect_rule": "value_out_of_range",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 999999, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "lease_ttl_overflow",
+    "attack": "lease-default-ttl-ms = 9999999999 (well past the 1h cap).",
+    "expect_rule": "value_out_of_range",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 9999999999, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "boolean_injection",
+    "attack": "heartbeat-interval-ms = true (type confusion).",
+    "expect_rule": "field_present_and_numeric",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": true, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "string_injection",
+    "attack": "rpc-request-timeout-ms = \"3000\" (string instead of number).",
+    "expect_rule": "field_present_and_numeric",
+    "config": {
+      "raft": {"election-timeout-min-ms": 150, "election-timeout-max-ms": 300, "heartbeat-interval-ms": 50, "rpc-request-timeout-ms": "3000"},
+      "locks": {"lease-default-ttl-ms": 15000, "tick-interval-ms": 500, "clock-skew-grace-ms": 500},
+      "kv": {"max-history-per-key": 1024}
+    }
+  },
+  {
+    "name": "compound_attack",
+    "attack": "Multiple violations at once: hb>election, tick>ttl, negative grace.",
+    "expect_rule": "election_timeout_dominates_heartbeat",
+    "config": {
+      "raft": {"election-timeout-min-ms": 100, "election-timeout-max-ms": 90, "heartbeat-interval-ms": 200, "rpc-request-timeout-ms": 3000},
+      "locks": {"lease-default-ttl-ms": 1000, "tick-interval-ms": 900, "clock-skew-grace-ms": -1},
+      "kv": {"max-history-per-key": 1024}
+    }
+  }
+]

@@ -1,0 +1,50 @@
+{
+  "id": "healthy-0001",
+  "root_cause": "healthy",
+  "classifier_label": "none",
+  "severity": "info",
+  "synthetic": true,
+  "notes": "baseline healthy operation",
+  "observed_at": "2026-06-01T14:01:00Z",
+  "window_seconds": 30.0,
+  "events": [
+    {
+      "type": "log_lag_sampled",
+      "node": "node1",
+      "at": "2026-06-01T14:00:50Z",
+      "commit_index": "90100",
+      "follower_lags": "[{\"id\": \"node2\", \"match_index\": 90000, \"lag\": 1}, {\"id\": \"node3\", \"match_index\": 90000, \"lag\": 0}, {\"id\": \"node4\", \"match_index\": 90000, \"lag\": 1}, {\"id\": \"node5\", \"match_index\": 90000, \"lag\": 0}]"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "aegis_raft_is_leader",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_raft_log_lag",
+      "labels": {
+        "node": "node1",
+        "follower": "node2"
+      },
+      "value": 1.0
+    },
+    {
+      "name": "aegis_lease_renewals_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 1010.0
+    },
+    {
+      "name": "aegis_lease_expirations_total",
+      "labels": {
+        "node": "node1"
+      },
+      "value": 0.0
+    }
+  ]
+}
