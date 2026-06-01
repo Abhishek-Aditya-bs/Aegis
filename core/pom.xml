@@ -12,7 +12,7 @@
 
     <artifactId>aegis-core</artifactId>
     <name>AEGIS Core</name>
-    <description>M1 — Raft core service built on Apache Ratis.</description>
+    <description>Raft core service built on Apache Ratis.</description>
 
     <dependencies>
         <dependency>

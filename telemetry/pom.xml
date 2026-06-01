@@ -12,7 +12,7 @@
 
     <artifactId>aegis-telemetry</artifactId>
     <name>AEGIS Telemetry</name>
-    <description>M5 — Redis Streams publisher for AEGIS Raft events. Drop on the classpath of a locks / kv app and set aegis.telemetry.redis.url to light up.</description>
+    <description>Redis Streams publisher for AEGIS Raft events. Drop on the classpath of a locks / kv app and set aegis.telemetry.redis.url to light up.</description>
 
     <dependencies>
         <dependency>

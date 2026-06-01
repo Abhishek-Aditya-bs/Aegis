@@ -2,7 +2,7 @@
   "name": "aegis-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "M10 — operator dashboard for the AEGIS distributed coordination service.",
+  "description": "Operator dashboard for the AEGIS distributed coordination service.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

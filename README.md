@@ -1,283 +1,329 @@
+<div align="center">
+
 # AEGIS
 
-> **Self-Healing Distributed Coordination Service.** Raft-grade locks, leases, and config with an LLM in the control plane — never the data plane — observing, recommending, and writing the postmortems.
+**Self-Healing Distributed Coordination Service**
 
-This repository tracks AEGIS as it grows from a Raft service into the full agentic-ops platform described in [spec.md](./spec.md). Modules ship one at a time; the data-plane invariant — **the LLM never sits in the request path** — is enforced by construction.
+Raft-grade locks, leases, and configuration — with an LLM operations agent confined to the
+control plane. It observes, recommends, and writes the postmortems; it never touches the request path.
 
-## Status
+[Website](https://aegis-controlplane-website.pages.dev) &nbsp;·&nbsp; [Benchmark](./benchmark/README.md) &nbsp;·&nbsp; [Agents](./agents/README.md) &nbsp;·&nbsp; [Observability](./observability/README.md)
 
-| Module | Status | Notes |
-|---|---|---|
-| **M1 — Raft Core Service** | Done | Apache Ratis + Spring Boot; leader election + failover under integration test |
-| **M2 — Lock + Lease API** | Done | Chubby-style sessions + locks over Raft; linearizability tested with concurrent contenders |
-| **M3 — Configuration Store** | Done | K-V over Raft with per-key version history, prefix range, watches on every replica |
-| **M4 — Client Libraries** | Done | Java + Python SDKs with scoped locks, auto-renewing leases, multi-endpoint failover, watch streams |
-| **M5 — Telemetry Pipeline** | Done | Prometheus metrics + Redis Streams events + provisioned Grafana dashboard |
-| **M6 — Anomaly Classifier** | Done | LangGraph + heuristic rules over the M5 feed; 7/7 accurate on canned trace fixtures |
-| **M7 — Config Proposer** | Done | YAML patches against `config-repo/` opened as GitHub PRs (PyGithub) + dry-run mode |
-| **M8 — Postmortem Drafter** | Done | Tool-using agent (template + optional Claude SDK strategies) → GitHub Issues |
-| **M9 — Chaos Harness** | Done | 5 scenario scripts + critical cascade, `chaos/events.jsonl` canonical event log |
-| **M10 — Cluster Dashboard** | Done | Express proxy + single-page Tailwind UI; live topology, SSE telemetry, chaos overlay |
+</div>
 
-**🌐 Marketing website live:** [https://aegis-controlplane-website.pages.dev](https://aegis-controlplane-website.pages.dev) (Cloudflare Pages)
+<p align="center">
+  <img src="docs/diagrams/halftone-banner.svg" alt="AEGIS" width="820">
+</p>
 
-## Quickstart
+<p align="center">
+  <img src="docs/screenshots/01-dashboard-overview.png" alt="AEGIS operator dashboard — live 5-node topology, chaos overlay, SSE telemetry stream, and critical anomaly signals during an injected slow-follower fault" width="860">
+  <br><sub><em>The operator dashboard (localhost:4400) during a live slow-follower fault: leader highlighted, chaos overlay, SSE telemetry tail, and critical anomaly signals — a read-only view of the telemetry surface. <a href="#screenshots">More below.</a></em></sub>
+</p>
 
-```bash
-# 1. Build and test everything
-mvn -B verify
+<p align="center">
+  <img src="docs/diagrams/architecture.svg" alt="AEGIS architecture: data plane, telemetry surface, control plane" width="820">
+</p>
 
-# 2. Run a 5-node lock cluster locally via Docker
-docker compose up --build
+## Overview
 
-# 3. Or a 5-node K-V (configuration store) cluster
-docker compose -f docker-compose.kv.yml up --build
+AEGIS is a ZooKeeper / etcd / Chubby-class coordination service: distributed locks with fencing
+tokens, session leases, and a versioned key-value configuration store — all backed by
+[Apache Ratis](https://ratis.apache.org/) (Raft) across a five-node cluster. On top of it runs a
+Python operations agent that reads the cluster's exported telemetry, classifies anomalies, and
+proposes fixes.
+
+The defining constraint is structural:
+
+> **The LLM never sits in the request path.** Consensus correctness depends on every replica
+> applying the same log entry deterministically; a non-deterministic model in that path would
+> break it. The agent therefore lives in a separate control plane, consumes only exported
+> telemetry, and its sole way to change the cluster is a GitHub Pull Request that a human merges.
+> This is the project's load-bearing invariant (ADR-001).
+
+## How it fits together
+
+Two planes share a *telemetry* surface, never a *mutation* surface.
+
+```
+  DATA PLANE  (Java 25, no LLM)                      CONTROL PLANE  (Python)
+  -----------------------------                      -----------------------
+  gRPC clients                                        classifier     (LangGraph + heuristics)
+      | lock / lease / kv                                  | Anomaly {kind, severity, evidence}
+      v                                                     +--> proposer       --> GitHub PR  (config)
+  Lock / Kv gRPC services                                   +--> postmortem     --> GitHub Issue
+      v                                                            (OpenRouter LLM, opt-in)
+  Lock / Kv state machines  --exports-->  Prometheus + Redis Streams  --reads-->  the agent
+      v                                       (telemetry surface)                      |
+  Apache Ratis -- 5-node Raft                                                 human reviewer merges
 ```
 
-After `docker compose up`, the **lock** cluster exposes:
+The data plane only ever *exports* telemetry; the control plane only ever *reads* it. The single
+path from agent back to cluster is a human-reviewed PR against [`config-repo/`](./config-repo/),
+picked up on the next config rotation.
 
-| Node | HTTP (status + actuator) | gRPC (LockService) | Ratis (cluster-internal) |
-|---|---|---|---|
-| node1 | `http://localhost:8081` | `localhost:7001` | 9001 |
-| node2 | `http://localhost:8082` | `localhost:7002` | 9001 |
-| node3 | `http://localhost:8083` | `localhost:7003` | 9001 |
-| node4 | `http://localhost:8084` | `localhost:7004` | 9001 |
-| node5 | `http://localhost:8085` | `localhost:7005` | 9001 |
+## Modules
 
-The **K-V** cluster (separate compose file) exposes HTTP `8181..8185` and gRPC `7101..7105`.
+| Module | What it is |
+|---|---|
+| **Raft core** | Apache Ratis + Spring Boot; a 4-method `AegisStateMachine` abstraction, leader election and failover under integration test |
+| **Locks + leases** | Chubby-style sessions and distributed locks over Raft; fencing token = Raft log index; lease expiry via a replicated tick |
+| **Config store** | etcd-style versioned key-value: per-key history, tombstones, prefix range, and prefix watches |
+| **Client SDKs** | Mirror-image Java + Python clients: multi-endpoint failover, auto-renewing leases, scoped locks, resilient watches |
+| **Telemetry** | Prometheus metrics (pull) + Redis Streams events (push) + a provisioned Grafana dashboard |
+| **Classifier** | LangGraph pipeline over the telemetry feed; five deterministic heuristic rules decide the anomaly (the LLM does not) |
+| **Proposer** | Turns an anomaly into a YAML patch, gated by a deterministic safety envelope, opened as an idempotent GitHub PR |
+| **Postmortem** | Tool-using drafter (four read-only telemetry tools); deterministic template by default, optional LLM narration |
+| **Chaos harness** | Bash fault injectors (`tc netem`, `docker network`, `docker pause`); `chaos/events.jsonl` is the canonical timeline |
+| **Dashboard** | Express proxy + single-page UI: live topology, SSE telemetry tail, chaos overlay (read-only) |
 
-### Inspect cluster state
+Later additions are woven into the proposer and postmortem flows: **counterfactual sandbox verification**, a
+**static safety envelope**, and **ranked root-cause diagnosis** (the [benchmark](./benchmark/README.md) corpus).
+
+## Quick start
+
+**Prerequisites:** Docker + Compose v2. For the agents and test suites: Python 3.10+. The
+interactive launcher uses [`gum`](https://github.com/charmbracelet/gum) (`brew install gum`) —
+optional; the scripts work without it.
 
 ```bash
-curl -s http://localhost:8081/cluster/status | jq
-curl -s http://localhost:8081/cluster/peers  | jq
-curl -s http://localhost:8081/cluster/leader | jq
+# Interactive launcher — pick an action (up / down / test) and a cluster (locks | kv)
+./aegis.sh
+
+# Or drive it directly:
+./aegis-up.sh   --cluster kv      # KV config store : HTTP 8181-8185, gRPC 7101-7105
+./aegis-up.sh   --cluster locks   # locks + leases  : HTTP 8081-8085, gRPC 7001-7005
+./aegis-down.sh --cluster all     # tear everything down (add --volumes to wipe Raft state)
+
+# Test suites — interactive picker (offline vs LLM, benchmark scope, cost estimate):
+./aegis-test.sh
 ```
 
-### Talk to LockService with `grpcurl`
+`aegis-up.sh` brings up the five-node cluster plus observability (Prometheus / Grafana / Redis) and
+the dashboard, wires the Redis telemetry feed, runs a host-port preflight, and waits for a leader.
+The first build compiles the Java image (multi-arch JDK 25) and takes a few minutes; later boots
+are fast.
+
+Once up: **dashboard** http://localhost:4400 · **Grafana** http://localhost:3000 (admin / admin) ·
+**Prometheus** http://localhost:9090.
+
+### Inspect the cluster
 
 ```bash
-# create a session
+curl -s http://localhost:8181/cluster/status | jq   # role, term, leader, applied index
+curl -s http://localhost:8181/cluster/leader | jq
+```
+
+### Drive it with grpcurl
+
+```bash
+# Locks: create a session, then acquire a lock (substitute the session id)
 grpcurl -plaintext -d '{"ttl_ms": 15000}' localhost:7001 aegis.locks.v1.LockService/CreateSession
-
-# acquire a lock (substitute the session id)
 grpcurl -plaintext -d '{"name": "/db/leader", "session_id": "<SESSION_ID>"}' \
     localhost:7001 aegis.locks.v1.LockService/AcquireLock
+
+# KV: linearizable put / get, and a prefix watch (survives leader failover)
+grpcurl -plaintext -d '{"key": "/cfg/leader", "value": "bm9kZTE="}' localhost:7101 aegis.kv.v1.KvService/Put
+grpcurl -plaintext -d '{"key": "/cfg/leader"}'                      localhost:7101 aegis.kv.v1.KvService/Get
+grpcurl -plaintext -d '{"key_prefix": "/cfg/"}'                     localhost:7101 aegis.kv.v1.KvService/Watch
 ```
 
-### Talk to KvService with `grpcurl`
+## Screenshots
+
+Captured live against a running five-node **locks + lease** cluster while the chaos harness injects a
+**slow-follower** fault (one follower throttled with `tc netem`) under continuous lock/lease traffic,
+plus a **leader partition** that forces a re-election. Every surface below is a read-only consumer of
+the telemetry pipeline.
+
+### Operator dashboard — `localhost:4400`
+
+| Live cluster + chaos + telemetry | Telemetry stream + anomaly signals |
+|---|---|
+| [![dashboard overview](docs/screenshots/01-dashboard-overview.png)](docs/screenshots/01-dashboard-overview.png) | [![telemetry and anomalies](docs/screenshots/06-dashboard-telemetry-anomalies.png)](docs/screenshots/06-dashboard-telemetry-anomalies.png) |
+| 5-node topology (leader highlighted, `term`/applied-index per node), the chaos overlay tailing `chaos/events.jsonl`, the SSE telemetry tail, and the anomaly panel. | The live `log_lag_sampled` SSE stream and the derived **critical `slow_follower`** signals firing as the throttled follower's replication lag crosses the threshold. |
+
+### Grafana — AEGIS Overview (`localhost:3000`)
+
+[![grafana overview — all panels](docs/screenshots/02-grafana-overview.png)](docs/screenshots/02-grafana-overview.png)
+
+All seven provisioned panels with live data: **Raft Term** (the 1→2 step is the partition-driven
+re-election), **Cluster Role** (one green leader, four blue followers), **Raft Log Lag per Follower**
+(the throttled follower spiking ~2k entries behind), **Lease Renewals/sec** and **Lease
+Expirations/sec** (driven by a renewed session pool and deliberately-abandoned short-TTL sessions),
+**gRPC Request Latency** (p50/p90/p99 over `AcquireLock`/`CreateSession`/`RenewLease`), and **Raft
+Commit Index** climbing under load.
+
+| Lease renewals / sec | Lease expirations / sec |
+|---|---|
+| [![lease renewals](docs/screenshots/07-grafana-lease-renewals.png)](docs/screenshots/07-grafana-lease-renewals.png) | [![lease expirations](docs/screenshots/08-grafana-lease-expirations.png)](docs/screenshots/08-grafana-lease-expirations.png) |
+| Per-node session-renewal throughput. | Expirations as the short-TTL sessions lapse. |
+
+| Cluster state (term · role · log-lag) | Prometheus scrape targets |
+|---|---|
+| [![grafana cluster detail](docs/screenshots/03-grafana-cluster-detail.png)](docs/screenshots/03-grafana-cluster-detail.png) | [![prometheus targets](docs/screenshots/04-prometheus-targets.png)](docs/screenshots/04-prometheus-targets.png) |
+| Close-up of the headline panels. | `aegis-locks` job — all five nodes healthy (`localhost:9090`). |
+
+<p align="center">
+  <img src="docs/screenshots/05-prometheus-loglag-graph.png" alt="Prometheus expression browser graphing aegis_raft_log_lag over 15 minutes" width="680">
+  <br><sub><em>Prometheus expression browser — <code>aegis_raft_log_lag</code> over 15 minutes, showing the chaos-driven lag spike on the throttled follower.</em></sub>
+</p>
+
+## Control plane and the LLM
+
+<p align="center">
+  <img src="docs/diagrams/control-plane-pipeline.svg" alt="Control-plane pipeline: classifier, proposer, postmortem" width="860">
+</p>
+
+The agent is three composable CLIs keyed on a single `Anomaly` JSON contract. The classifier's
+*decision* is deterministic heuristics (LangGraph orchestrates the pipeline but does not decide the
+anomaly). The proposer is gated by a deterministic safety envelope and is idempotent on the anomaly
+evidence. The postmortem drafter renders a deterministic template by default; LLM narration is
+opt-in and restricted to four read-only telemetry tools.
+
+The LLM backend is **OpenRouter** by default — one API key, many models:
 
 ```bash
-# write a value
-grpcurl -plaintext -d '{"key": "/cluster/leader", "value": "bm9kZTE="}' \
-    localhost:7101 aegis.kv.v1.KvService/Put
-
-# read it back (linearizable read via Raft)
-grpcurl -plaintext -d '{"key": "/cluster/leader"}' \
-    localhost:7101 aegis.kv.v1.KvService/Get
-
-# stream events under a prefix (watch survives leader failover — events flow on
-# every replica)
-grpcurl -plaintext -d '{"key_prefix": "/cluster/"}' \
-    localhost:7101 aegis.kv.v1.KvService/Watch
+cp .env.example .env       # set OPENROUTER_API_KEY and AEGIS_AGENT_MODEL (e.g. a Gemini Flash slug)
 ```
 
-## Architecture (current modules)
+```bash
+# Deterministic, no key required — classify the live cluster and dry-run a config PR:
+agents/.venv/bin/python -m aegis_agents.classifier.runner --once \
+    --redis-url redis://localhost:6379 \
+    --prometheus-url http://localhost:8181/actuator/prometheus \
+  | agents/.venv/bin/python -m aegis_agents.proposer.runner --dry-run \
+    --config-path aegis-cluster.yml --local-config config-repo/aegis-cluster.yml
 
-```
-                        ┌──────────────────────────────┐
-   gRPC clients ─────►  │  LockService   │  KvService   │  (M2, M3)
-                        │  sessions+locks│  K-V+watches │
-                        └────────┬───────┴──────┬───────┘
-                                 │              │
-                                 ▼              ▼
-                        ┌──────────────┐ ┌──────────────┐
-                        │ LockState    │ │ KvState      │
-                        │ Machine      │ │ Machine      │
-                        │ (M2)         │ │ (M3)         │
-                        └──────┬───────┘ └──────┬───────┘
-                               │                │
-                               └────────┬───────┘
-                                        ▼
-                        ┌──────────────────────────────┐
-                        │  Apache Ratis Raft cluster    │  (M1)
-                        │  5 nodes, on-disk log/snapshot│
-                        └──────────────────────────────┘
+# LLM-narrated postmortem via OpenRouter (opt-in):
+echo '{"kind":"slow_follower","severity":"critical","evidence":{"follower":"node3","max_lag":650},"suggested_action_class":"raise_heartbeat_interval","observed_at":"2026-06-01T12:00:30Z","window_seconds":60}' \
+  | agents/.venv/bin/python -m aegis_agents.postmortem.runner --use-llm --provider openrouter \
+    --dry-run --trace-file agents/tests/fixtures/critical_cascade.json
 ```
 
-The lock state machine carries **leader-stamped wall-clock time** on every log entry so that TTL math is reproducible across replicas. The data plane has no LLM, no Python, no agent — that lives in the (not-yet-built) control-plane sidecar.
+The proposer's branch name is `aegis-agent/<kind>/<sha1-of-evidence>`, so re-running the same
+anomaly reuses one open PR rather than spamming the queue. The postmortem drafter is idempotent on
+issue title.
 
-## Repository layout
-
-```
-aegis/
-├── pom.xml                              # parent (Java 25, Spring Boot 3.5, Ratis 3.1)
-├── core/                                # M1: Raft server, base state machine, REST status, M5 RaftMetrics
-├── locks-api/                           # M4: locks.proto + generated stubs (client-safe)
-├── locks/                               # M2: LockStateMachine, gRPC server, Lease ticker
-├── kv-api/                              # M4: kv.proto + generated stubs (client-safe)
-├── kv/                                  # M3: KvStateMachine, gRPC server
-├── telemetry/                           # M5: Redis Streams publisher (auto-config)
-├── clients/
-│   ├── java/                            # M4: AegisClient + LockClient + KvClient (Java)
-│   └── python/                          # M4: aegis_client (Python)
-├── observability/                       # M5: Prometheus + Grafana + Redis compose, dashboards
-├── agents/                              # M6 classifier + M7 proposer + M8 postmortem (Python)
-├── config-repo/                         # M7 PR target: versioned aegis-cluster.yml
-├── chaos/                               # M9 chaos scripts + events.jsonl canonical log
-├── dashboard/                           # M10 operator dashboard (Express + Tailwind static UI)
-├── website/                             # Marketing site (Cloudflare Pages)
-├── DESIGN.md                            # Core ADRs (LLM invariant, Ratis, leader-stamped time, PR-only)
-├── .github/workflows/ci.yml             # Java + Python + chaos CI
-├── docker-compose.yml                   # 5-node lock cluster
-├── docker-compose.kv.yml                # 5-node K-V cluster (sibling)
-└── spec.md                              # the full project spec
-```
+**Cost.** Every deterministic path (classifier, template postmortem, baseline benchmark) is $0 —
+no key, no network. The only metered work is the LLM root-cause path: one call per incident. A
+full 33-incident run on `google/gemini-3.1-flash-lite` was **measured at $0.0088** (≈ one cent);
+the `./aegis-test.sh` estimate of ~$0.05 is a deliberately conservative upper bound. Cap it further
+with `--limit N` / `--sample N`.
 
 ## Observability
 
-```bash
-# Bring up Prometheus + Grafana + Redis alongside the lock cluster
-docker compose -f docker-compose.yml -f observability/docker-compose.yml up --build
-```
-
-Then open:
-- **Grafana** — http://localhost:3000 (admin / admin) — `AEGIS Overview` dashboard pre-loaded.
-- **Prometheus** — http://localhost:9090 — each node's `/actuator/prometheus` is scraped every 5s.
-
-Enable Redis Streams event publishing on the AEGIS nodes by setting `AEGIS_TELEMETRY_REDIS_URL=redis://aegis-redis:6379`. Then tail the stream:
+`aegis-up.sh` brings the stack up with observability by default. To attach it manually:
 
 ```bash
-docker exec -it aegis-redis redis-cli XREAD BLOCK 0 STREAMS aegis.events '$'
+docker compose -f docker-compose.kv.yml \
+               -f observability/docker-compose.yml \
+               -f observability/telemetry.kv.yml up -d --build
+docker exec -it aegis-redis redis-cli XREAD BLOCK 0 STREAMS aegis.events '$'   # tail the event stream
 ```
 
-Metric names + the full stack details are in [observability/README.md](observability/README.md).
+The `telemetry.{locks,kv}.yml` overlay sets `AEGIS_TELEMETRY_REDIS_URL` on the nodes. It is a
+separate overlay because the publisher connects to Redis eagerly at boot — pointing nodes at Redis
+while it is absent would fail node startup, so the URL is set only when Redis is up. Metric names
+and the full stack are documented in [`observability/README.md`](./observability/README.md).
 
-## Control-plane agents (M6 + M7 + M8)
+## Benchmark — ConsensusOps-Bench
 
-All three agents live in [`agents/`](agents/) — Python sidecar that consumes the M5 telemetry surface. **The LLM never sits in the data path.** The classifier's decision layer is deterministic heuristics; LangGraph orchestrates the pipeline but doesn't decide anomaly types. The postmortem drafter's default strategy is also deterministic (a template); the Claude Agent SDK is an opt-in `--use-claude` flag.
+A reusable benchmark for coordination-service ops agents, scored on a corpus of **33 labelled Raft
+incidents** across two capabilities. The baseline is AEGIS's own deterministic stack, run fully
+offline (asserted in `agents/tests/test_benchmark.py`):
+
+| Metric | Deterministic baseline ($0) | LLM-with-retrieval¹ |
+|---|---|---|
+| Anomaly classification accuracy | **1.000** (33/33) | **1.000** (33/33) |
+| Root-cause top-1 accuracy | **0.970** (32/33) | **0.970** (32/33) |
+| Root-cause top-3 accuracy | **1.000** (33/33) | **1.000** (33/33) |
+
+> ¹ Live run on `google/gemini-3.1-flash-lite` via OpenRouter (2026-06-01): the LLM-with-retrieval
+> root-cause diagnoser **matches the deterministic baseline** on the full corpus — 51 s wall-clock
+> for all 33 incidents, **$0.0088** in API spend. The classifier is deterministic in both columns
+> (the LLM never classifies). The single top-1 miss (`seed-critical_cascade`, a cascade where an
+> election storm masks the disk-bound root cause) is identical in both and is recovered at top-3.
 
 ```bash
-cd agents
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q                  # 99 tests; 7/7 fixture traces classify correctly; chaos dry-runs smoke green
-
-# Dry-run the whole pipeline (no GitHub call):
-echo '{"kind":"slow_follower","severity":"warning","evidence":{"follower":"node3","max_lag":420},"suggested_action_class":"raise_heartbeat_interval","observed_at":"2026-05-26T12:00:00Z","window_seconds":30}' \
-  | aegis-proposer --dry-run --config-path aegis-cluster.yml --local-config ../config-repo/aegis-cluster.yml
-
-# Draft a postmortem against a canned cascade trace (deterministic template):
-echo '{"kind":"slow_follower","severity":"critical","evidence":{"follower":"node3","max_lag":650},"suggested_action_class":"raise_heartbeat_interval","observed_at":"2026-05-26T12:00:30Z","window_seconds":60}' \
-  | aegis-postmortem --dry-run --trace-file tests/fixtures/critical_cascade.json
-
-# Live: emit one Anomaly per tick from the running cluster + open a real PR:
-aegis-classifier --once \
-    --redis-url redis://localhost:6379 \
-    --prometheus-url http://localhost:8081/actuator/prometheus \
-  | aegis-proposer \
-    --github-token "$GITHUB_TOKEN" \
-    --config-repo your-org/aegis-config \
-    --config-path aegis-cluster.yml
-
-# Same live pipe but file a GitHub Issue with a postmortem (use --use-claude for the SDK strategy):
-aegis-classifier --once \
-    --redis-url redis://localhost:6379 \
-    --prometheus-url http://localhost:8081/actuator/prometheus \
-  | aegis-postmortem \
-    --redis-url redis://localhost:6379 \
-    --issues-repo your-org/aegis-incidents \
-    --github-token "$GITHUB_TOKEN"
+agents/.venv/bin/python benchmark/run.py                 # deterministic scorecard ($0)
+agents/.venv/bin/python benchmark/run.py --json          # machine-readable
+# LLM-with-retrieval (measured honestly with a real key):
+agents/.venv/bin/python benchmark/run.py --diagnoser rag --provider openrouter \
+    --model google/gemini-3.1-flash-lite      # full 33-incident run ≈ $0.01; add --limit N to cap
 ```
 
-The proposer is idempotent — re-running the same Anomaly produces the same branch name (`aegis-agent/<kind>/<sha1-of-evidence>`) and reuses an existing open PR. The postmortem drafter is similarly idempotent on issue title. See [`agents/README.md`](agents/README.md) for the full Anomaly schema and tuning policy notes.
+Details and the pluggable agent interface: [`benchmark/README.md`](./benchmark/README.md).
 
-## Chaos harness (M9)
+## Local topology
 
-Bash scripts that inject controlled faults into a running cluster so the agents have something to react to:
+<p align="center">
+  <img src="docs/diagrams/run-topology.svg" alt="Local stack topology brought up by aegis-up.sh" width="860">
+</p>
 
-```bash
-make locks-up              # bring up the cluster (rebuilds with iproute2 + faketime)
-make chaos-dry             # smoke-test every script with CHAOS_DRY_RUN=1 (no containers touched)
-make chaos-slow            # 500ms tc-netem delay on a follower for 60s
-make chaos-partition       # docker network disconnect on the leader
-make chaos-cascade         # multi-fault chain that drives the M8 postmortem demo
-tail -f chaos/events.jsonl # canonical injected-event timeline
-```
+## Clients
 
-Full scenario list and the design note on *why we chose `tc` + `docker network` over Toxiproxy* live in [`chaos/README.md`](chaos/README.md).
-
-## Operator dashboard (M10)
-
-```bash
-make locks-up                                       # 5-node cluster
-make observability-up                               # Prometheus + Grafana + Redis (M5 feed)
-cd dashboard && npm install && npm start            # http://localhost:4400
-```
-
-The dashboard is a single page (Tailwind via CDN) backed by a tiny Express proxy. It shows live cluster topology with the leader highlighted, a Server-Sent-Events tail of the Redis Streams telemetry feed, browser-side anomaly signalling derived from the stream, and an overlay of M9 chaos events from `chaos/events.jsonl`. Read-only consumer of the data plane — mutations stay on M7's PR queue and M8's Issue queue. See [`dashboard/README.md`](dashboard/README.md).
-
-## Talk to the cluster from your code
-
-### Java
-
-```xml
-<dependency>
-  <groupId>io.aegis</groupId>
-  <artifactId>aegis-client-java</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
-</dependency>
-```
+Both SDKs handle multi-endpoint failover (kill any node, the client rolls over) and renew leases in
+a background thread.
 
 ```java
 try (AegisClient client = AegisClient.builder()
         .lockEndpoints("localhost:7001", "localhost:7002", "localhost:7003")
         .kvEndpoints("localhost:7101", "localhost:7102", "localhost:7103")
         .build()) {
-
     try (ScopedLock lock = client.locks().acquire("/db/leader")) {
         // critical section; lease auto-renewed by a daemon thread
-        System.out.println("Acquired with fencing token " + lock.fencingToken());
+        System.out.println("fencing token " + lock.fencingToken());
     }
-
     client.kv().put("/cfg/foo", "bar".getBytes());
-    var entry = client.kv().get("/cfg/foo").orElseThrow();
 }
-```
-
-### Python
-
-```bash
-pip install -e clients/python
-cd clients/python && make protos
 ```
 
 ```python
 from aegis_client import AegisClient
-
-with AegisClient(lock_endpoints=["localhost:7001", "localhost:7002"],
-                 kv_endpoints=["localhost:7101", "localhost:7102"]) as client:
+with AegisClient(lock_endpoints=["localhost:7001"], kv_endpoints=["localhost:7101"]) as client:
     with client.locks.acquire("/db/leader") as lock:
-        print(f"acquired with fencing token {lock.fencing_token}")
-
+        print("fencing token", lock.fencing_token)
     client.kv.put("/cfg/foo", b"bar")
-    print(client.kv.get("/cfg/foo").value)
 ```
 
-Both clients handle multi-endpoint failover (kill any one node, client transparently rolls over) and automatic lease renewal in a background thread.
-
-## Tests and coverage
+## Testing
 
 ```bash
-# Java (all modules)
-mvn -B verify
-open clients/java/target/site/jacoco/index.html
-
-# Python client
-cd clients/python && pytest -q
+./aegis-test.sh                # interactive: choose offline suites, LLM on/off, benchmark scope
+./aegis-test.sh --fast         # agents pytest + benchmark baseline + chaos dry-run (offline, $0)
+./aegis-test.sh --all          # adds the Java reactor (mvn -B verify)
 ```
 
-Every server module ships integration tests that boot a real 3-node Ratis cluster in-process. The Java client tests boot the cluster *and* the gRPC frontends, then drive the SDK end-to-end. The Python tests run against an in-memory gRPC fixture (server replication is covered by the Java integration tests).
+Server modules ship integration tests that boot a real in-process Ratis cluster; the Java client
+tests boot the cluster and the gRPC frontends and drive the SDK end-to-end; the Python client tests
+run against an in-memory gRPC fixture. The agents package has a full pytest suite plus the
+deterministic benchmark and chaos dry-run smoke.
+
+## Repository layout
+
+```
+aegis/
+├── aegis.sh                    # interactive launcher (gum TUI)
+├── aegis-up.sh / -down.sh      # bring the stack up / down (cluster + observability + dashboard)
+├── aegis-test.sh               # interactive test runner (offline | LLM, scope, cost)
+├── .env.example                # OpenRouter + Redis + GitHub configuration
+├── core/                       # Raft server, base state machine, REST status, RaftMetrics
+├── locks-api/ locks/           # lock + lease gRPC service
+├── kv-api/    kv/              # versioned KV store with watches
+├── telemetry/                  # Redis Streams publisher (Spring auto-config)
+├── clients/{java,python}/      # client SDKs
+├── observability/              # Prometheus + Grafana + Redis stack and overlays
+├── agents/                     # classifier + proposer + postmortem + benchmark (Python)
+├── config-repo/                # proposer PR target: versioned aegis-cluster.yml
+├── chaos/                      # fault scripts + events.jsonl timeline
+├── dashboard/                  # operator dashboard (Express + static UI)
+├── benchmark/                  # ConsensusOps-Bench harness
+├── website/                    # marketing site (Cloudflare Pages)
+├── docs/diagrams/              # the SVG diagrams above
+├── docker-compose.yml          # 5-node lock cluster
+├── docker-compose.kv.yml       # 5-node KV cluster
+├── DESIGN.md                   # ADRs (LLM invariant, Ratis, leader-stamped time, PR-only)
+└── spec.md                     # full project spec
+```
 
 ## License
 

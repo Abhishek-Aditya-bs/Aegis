@@ -62,7 +62,7 @@ jobs:
           path: '**/target/surefire-reports/**'
           if-no-files-found: ignore
 
-  # --------------------------------------------------------------- Python agents (M6 + M7 + M8 + M9 smoke)
+  # --------------------------------------------------------------- Python agents (anomaly classifier + config proposer + postmortem drafter + chaos smoke)
   python-agents:
     name: Python · pytest agents
     runs-on: ubuntu-latest

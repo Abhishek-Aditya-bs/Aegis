@@ -3,3 +3,9 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: interest-cohort=()
   Cache-Control: public, max-age=600, must-revalidate
+
+# Serve the technical paper inline so it renders in the browser's PDF viewer.
+/aegis.pdf
+  Content-Type: application/pdf
+  Content-Disposition: inline
+  Cache-Control: public, max-age=3600

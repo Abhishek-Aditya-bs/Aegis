@@ -18,7 +18,7 @@ scrape_configs:
           cluster: locks
     relabel_configs:
       - source_labels: [__address__]
-        regex: 'host.docker.internal:(\d+)'
+        regex: 'host.docker.internal:808(\d)'
         target_label: node
         replacement: 'node${1}'
 
@@ -35,6 +35,6 @@ scrape_configs:
           cluster: kv
     relabel_configs:
       - source_labels: [__address__]
-        regex: 'host.docker.internal:81(\d)\d'
+        regex: 'host.docker.internal:818(\d)'
         target_label: node
         replacement: 'node${1}'

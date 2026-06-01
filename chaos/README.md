@@ -1,7 +1,7 @@
-# AEGIS chaos harness (M9)
+# AEGIS chaos harness
 
 Bash scripts that inject controlled faults into a running 5-node cluster
-so M6 (classifier) + M7 (proposer) + M8 (postmortem) have something to
+so the classifier + proposer + postmortem have something to
 react to.
 
 ## Prerequisites
@@ -15,7 +15,7 @@ react to.
    ```
 
 2. The cluster image must include `iproute2` + `faketime` + `curl`. The
-   M9 Dockerfile tweak in `locks/Dockerfile` and `kv/Dockerfile` adds them.
+   chaos Dockerfile tweak in `locks/Dockerfile` and `kv/Dockerfile` adds them.
    If you built images before that change, **rebuild**: `docker compose up --build`.
 
 3. `python3` on the host (used for JSON encoding helpers).
@@ -23,7 +23,7 @@ react to.
 ## Scenarios
 
 Every script writes a canonical JSONL event to `chaos/events.jsonl` —
-that's the file the M10 dashboard will tail to mark fault timestamps on
+that's the file the dashboard will tail to mark fault timestamps on
 the cluster timeline.
 
 | Script | Mechanism | Expected classifier output |
@@ -33,7 +33,7 @@ the cluster timeline.
 | `clock-skew.sh [skew-s] [duration] [node]` | `docker pause/unpause` cycles (proxy for clock drift) | `clock_skew` |
 | `kill-and-restore.sh [downtime] [node]` | `docker kill` then `docker start` | `election_churn` or `none` (transient) |
 | `flapping-network.sh [period] [cycles] [node]` | repeated `docker network disconnect/connect` | `election_churn` |
-| `critical-cascade.sh` | chained slow-follower + leader partition + kill | mixed critical signal — drives the M8 postmortem demo |
+| `critical-cascade.sh` | chained slow-follower + leader partition + kill | mixed critical signal — drives the postmortem demo |
 
 ## Common environment
 
@@ -96,12 +96,12 @@ aegis-classifier --once \
  "result": "ok" | "dry_run" | <error string>}
 ```
 
-The M10 dashboard correlates `at` against the Redis Streams event log to
+The dashboard correlates `at` against the Redis Streams event log to
 mark injected events on the cluster timeline.
 
 ## Mechanism notes — what we did *not* use
 
-The spec calls for Toxiproxy. We use `tc qdisc netem` + `docker network`
+A common approach here is Toxiproxy. We use `tc qdisc netem` + `docker network`
 + `docker pause` instead. Two reasons:
 
 1. **Operational simplicity.** Toxiproxy would require inserting a proxy
@@ -116,5 +116,5 @@ The spec calls for Toxiproxy. We use `tc qdisc netem` + `docker network`
 If you later want true per-flow chaos (e.g. drop X% of packets from node1
 to node3 but not node1 to node2), swap any individual script over to a
 Toxiproxy-backed implementation. The script interface
-(`scenario_start`/`scenario_end` event format) is what M10 reads, not
+(`scenario_start`/`scenario_end` event format) is what the dashboard reads, not
 the implementation underneath.

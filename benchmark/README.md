@@ -22,7 +22,7 @@ map to several root causes (a lagging follower may be a slow disk, a saturated
 link, or a partition) and one root cause can light up several signals — so the
 corpus labels both, independently.
 
-It is the reusable byproduct of AEGIS's M13 work (`spec.md` §6b): the M13
+It is the reusable byproduct of AEGIS's RAG root-cause diagnoser work: the
 labelled incident corpus *is* the benchmark dataset, at near-zero marginal cost.
 
 ## Dataset
@@ -45,13 +45,13 @@ Each file:
   "notes":         "single follower node2 disk-bound, lag=380",
   "observed_at":   "2026-06-01T09:03:00Z",       // ISO-8601 UTC
   "window_seconds": 30,
-  "events":  [ /* M9/replay trace shape */ ],
-  "metrics": [ /* M9/replay trace shape */ ]
+  "events":  [ /* chaos/replay trace shape */ ],
+  "metrics": [ /* chaos/replay trace shape */ ]
 }
 ```
 
-The `events` / `metrics` arrays are byte-compatible with AEGIS's M9 chaos traces
-and the M6 replay format, so an entry can be replayed through a classifier *and*
+The `events` / `metrics` arrays are byte-compatible with AEGIS's chaos traces
+and the classifier replay format, so an entry can be replayed through a classifier *and*
 drafted into a postmortem with no translation.
 
 **Label sets** (6 each):
@@ -93,7 +93,7 @@ scored pieces are swappable:
   `Anomaly.kind` is scored, against each incident's `classifier_label`.
 - **diagnoser** — any object with a
   `diagnose(*, anomaly, window, source) -> DiagnosisResult` method (the
-  `Diagnoser` protocol). Root-cause scoring reuses M13's `evaluate`.
+  `Diagnoser` protocol). Root-cause scoring reuses the diagnoser's `evaluate`.
 
 ```python
 from aegis_agents.benchmark import run_benchmark
@@ -130,8 +130,8 @@ deterministic baseline for that capability.
 
 ### Baseline scorecard (AEGIS deterministic stack)
 
-The built-in baseline is AEGIS's own deterministic stack — the **M6**
-`ClassifierGraph` for classification and the **M13** `HeuristicDiagnoser` for
+The built-in baseline is AEGIS's own deterministic stack — the
+`ClassifierGraph` for classification and the `HeuristicDiagnoser` for
 root-cause — both run **fully offline** (no API key, no network), so these are
 real, reproducible numbers, asserted in `agents/tests/test_benchmark.py`.
 
@@ -181,7 +181,7 @@ run command above.
 
 ### LLM-augmented numbers — coming soon
 
-AEGIS also ships a `RetrievalAugmentedDiagnoser` (LLM-with-retrieval, M13). Its
+AEGIS also ships a `RetrievalAugmentedDiagnoser` (LLM-with-retrieval). Its
 accuracy **delta over the baseline** is measured by running the harness
 *manually* with a real `ANTHROPIC_API_KEY` — it is **not** reported here yet and
 is **not** fabricated. The table above is exactly what the deterministic harness

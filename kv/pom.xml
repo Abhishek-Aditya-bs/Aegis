@@ -12,7 +12,7 @@
 
     <artifactId>aegis-kv</artifactId>
     <name>AEGIS KV</name>
-    <description>M3 — Configuration store (K-V with watches and version history) over Raft.</description>
+    <description>Configuration store (K-V with watches and version history) over Raft.</description>
 
     <dependencies>
         <dependency>

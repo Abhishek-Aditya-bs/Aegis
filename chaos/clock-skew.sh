@@ -6,7 +6,7 @@
 # Mechanism: we *cannot* set the container clock without SYS_TIME (which
 # the compose stack doesn't grant). Instead, we restart the target
 # container under `faketime` so the JVM's `Instant.now()` reports a
-# skewed time. faketime is installed by the M9 Dockerfile tweak.
+# skewed time. faketime is installed by the chaos Dockerfile tweak.
 #
 # Because faketime requires a process restart, this script:
 #   1. Captures the current entry command.

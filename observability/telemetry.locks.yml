@@ -1,0 +1,36 @@
+# -----------------------------------------------------------------------------
+# Telemetry overlay — LOCK cluster.
+#
+# Points each AEGIS lock node at the observability Redis so RaftEvents publish
+# to the `aegis.events` stream. Only valid when layered into the SAME
+# compose project as observability/docker-compose.yml, so the `aegis-redis`
+# hostname resolves on the shared network:
+#
+#   docker compose -f docker-compose.yml \
+#                  -f observability/docker-compose.yml \
+#                  -f observability/telemetry.locks.yml up -d --build
+#
+# WHY a separate overlay (not baked into docker-compose.yml):
+# LettuceStreamPublisher connects to Redis EAGERLY at bean-construction time, so
+# setting AEGIS_TELEMETRY_REDIS_URL while Redis is absent would fail node boot.
+# Applying this overlay only alongside observability guarantees Redis is up.
+# `environment:` is a map here, so Compose merges this key into each node's
+# existing env rather than replacing it.
+# -----------------------------------------------------------------------------
+
+services:
+  node1:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  node2:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  node3:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  node4:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  node5:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"

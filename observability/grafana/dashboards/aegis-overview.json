@@ -81,9 +81,9 @@
       "id": 6,
       "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
       "targets": [
-        {"expr": "aegis_client_request_seconds{quantile=\"0.5\"}", "legendFormat": "p50 {{service}}/{{method}}", "refId": "A"},
-        {"expr": "aegis_client_request_seconds{quantile=\"0.9\"}", "legendFormat": "p90 {{service}}/{{method}}", "refId": "B"},
-        {"expr": "aegis_client_request_seconds{quantile=\"0.99\"}", "legendFormat": "p99 {{service}}/{{method}}", "refId": "C"}
+        {"expr": "histogram_quantile(0.5, sum by (le, service, method) (rate(aegis_client_request_seconds_bucket[1m])))", "legendFormat": "p50 {{service}}/{{method}}", "refId": "A"},
+        {"expr": "histogram_quantile(0.9, sum by (le, service, method) (rate(aegis_client_request_seconds_bucket[1m])))", "legendFormat": "p90 {{service}}/{{method}}", "refId": "B"},
+        {"expr": "histogram_quantile(0.99, sum by (le, service, method) (rate(aegis_client_request_seconds_bucket[1m])))", "legendFormat": "p99 {{service}}/{{method}}", "refId": "C"}
       ],
       "title": "gRPC Request Latency (p50 / p90 / p99)",
       "type": "timeseries"

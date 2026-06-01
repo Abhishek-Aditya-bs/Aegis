@@ -4,7 +4,7 @@
   "description": "Reusable benchmark for coordination-service ops agents: anomaly classification + root-cause diagnosis on labelled Raft incident telemetry.",
   "dataset": {
     "path": "agents/incidents/",
-    "format": "one JSON object per *.json file (M9/replay trace shape + ground-truth labels)",
+    "format": "one JSON object per *.json file (chaos/replay trace shape + ground-truth labels)",
     "size": 33,
     "composition": {"seed_fixtures": 7, "synthetic_variants": 26},
     "schema_doc": "agents/incidents/README.md",
@@ -17,7 +17,7 @@
       "labels": ["slow_follower", "split_brain_risk", "clock_skew", "election_churn", "lease_starvation", "none"],
       "metric": "accuracy",
       "scored_component": "classifier (Callable[[TelemetryWindow], Anomaly]); only Anomaly.kind is scored",
-      "baseline": "AEGIS M6 ClassifierGraph (deterministic, offline)"
+      "baseline": "AEGIS ClassifierGraph (deterministic, offline)"
     },
     {
       "id": "root_cause",
@@ -25,7 +25,7 @@
       "labels": ["slow_follower_disk", "network_partition", "clock_drift", "election_storm", "lease_starvation", "healthy"],
       "metric": ["top1_accuracy", "topk_accuracy"],
       "scored_component": "diagnoser (Diagnoser protocol: diagnose(*, anomaly, window, source) -> DiagnosisResult)",
-      "baseline": "AEGIS M13 HeuristicDiagnoser (deterministic, offline)"
+      "baseline": "AEGIS HeuristicDiagnoser (deterministic, offline)"
     }
   ],
   "run": {

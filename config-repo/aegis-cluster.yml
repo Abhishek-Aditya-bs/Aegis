@@ -1,4 +1,4 @@
-# AEGIS cluster configuration — versioned via PRs from the M7 proposer agent.
+# AEGIS cluster configuration — versioned via PRs from the config proposer agent.
 #
 # The data plane reads this file on rotation. Direct edits are fine; PRs from
 # the agent target this file and are reviewed by a human before merge.

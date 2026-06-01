@@ -1,7 +1,7 @@
-# AEGIS labelled incident corpus (M13 seed / ConsensusOps-Bench)
+# AEGIS labelled incident corpus (ConsensusOps-Bench seed)
 
-This directory is the **labelled incident corpus** for M13's
-retrieval-augmented root-cause diagnosis evaluation. It is also the seed for
+This directory is the **labelled incident corpus** for the RAG root-cause
+diagnoser's retrieval-augmented root-cause diagnosis evaluation. It is also the seed for
 the reusable **ConsensusOps-Bench** benchmark (a later step packages it; this
 corpus is kept clean and reusable so that packaging is near-zero cost).
 
@@ -22,7 +22,7 @@ cd agents
 ## Root-cause taxonomy
 
 The diagnoser ranks over six ground-truth root causes. These are distinct from
-the M6 classifier *anomaly kinds*: the classifier answers "what signal fired?",
+the classifier *anomaly kinds*: the classifier answers "what signal fired?",
 the diagnoser answers "what actually caused it?". A classifier kind can map to
 several root causes and vice versa (see `postmortem/corpus.py`).
 
@@ -41,20 +41,20 @@ several root causes and vice versa (see `postmortem/corpus.py`).
 {
   "id":            "slow_follower_disk-0003",   // unique, stable id
   "root_cause":    "slow_follower_disk",        // ground-truth label (REQUIRED, one of the six above)
-  "classifier_label": "slow_follower",          // the M6 kind expected to fire (informational)
+  "classifier_label": "slow_follower",          // the classifier kind expected to fire (informational)
   "severity":      "warning",                   // "info" | "warning" | "critical"
   "synthetic":     true,                         // generated variant vs. hand-authored seed
   "notes":         "single follower node2 disk-bound, lag=380",
   "observed_at":   "2026-06-01T09:03:00Z",       // ISO-8601 UTC
   "window_seconds": 30,
-  "events":  [ { "type": "...", "node": "...", "at": "...", ... } ],   // M9/replay trace shape
-  "metrics": [ { "name": "...", "labels": { ... }, "value": 0.0 } ]    // M9/replay trace shape
+  "events":  [ { "type": "...", "node": "...", "at": "...", ... } ],   // chaos/replay trace shape
+  "metrics": [ { "name": "...", "labels": { ... }, "value": 0.0 } ]    // chaos/replay trace shape
 }
 ```
 
-The `events` / `metrics` arrays are byte-compatible with the M9 chaos traces
+The `events` / `metrics` arrays are byte-compatible with the chaos traces
 and `aegis_agents.classifier.replay.Trace`, so any entry can be replayed
-through the M6 classifier *and* drafted into a postmortem with no translation.
+through the classifier *and* drafted into a postmortem with no translation.
 
 ## Loading + scoring
 

@@ -55,8 +55,8 @@ chaos::say() { printf '[chaos] %s\n' "$*" >&2; }
 
 chaos::now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-# Append a canonical event to chaos/events.jsonl. The Dashboard (M10) tails
-# this file to mark injected faults on the timeline; the M6 classifier ignores
+# Append a canonical event to chaos/events.jsonl. The dashboard tails
+# this file to mark injected faults on the timeline; the anomaly classifier ignores
 # it (its only source of truth is the AEGIS Redis Streams feed).
 #
 # Usage: chaos::write_event '{"phase":"start","scenario":"slow-follower",...}'

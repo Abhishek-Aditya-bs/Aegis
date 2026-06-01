@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# AEGIS — 5-node Raft cluster (M1) running the K-V Configuration Store (M3).
+# AEGIS — 5-node Raft cluster running the K-V Configuration Store.
 # Sibling to docker-compose.yml (which runs the lock service). Run them in
 # separate networks if you want both up at once.
 #

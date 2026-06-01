@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AEGIS · A reference manual for self-healing distributed coordination</title>
+<title>AEGIS · Self-healing distributed coordination</title>
 <meta name="description" content="Self-healing distributed coordination. Raft-grade locks, leases, and config with an LLM in the control plane, never the data plane. Chaos in, postmortems out." />
 
 <meta property="og:title" content="AEGIS · Self-healing distributed coordination" />
@@ -268,17 +268,18 @@
   <div class="max-w-6xl mx-auto px-5 h-12 flex items-center justify-between">
     <a href="#top" class="flex items-center gap-3">
       <span class="wordmark text-[16px]">AEGIS</span>
-      <span class="mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.18em] hidden sm:inline">/ ref. manual</span>
+      <span class="mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.18em] hidden sm:inline">/ self-healing coordination</span>
     </a>
     <nav class="hidden md:flex items-center gap-6">
       <a href="#problem" class="nav-link">Problem</a>
       <a href="#planes" class="nav-link">Two Planes</a>
       <a href="#loop" class="nav-link">Closed Loop</a>
-      <a href="#contents" class="nav-link">Contents</a>
+      <a href="#contents" class="nav-link">Capabilities</a>
       <a href="#quickstart" class="nav-link">Quickstart</a>
-      <a href="#eval" class="nav-link">Eval</a>
+      <a href="#eval" class="nav-link">Results</a>
+      <a href="/aegis.pdf" class="nav-link">Paper</a>
     </nav>
-    <a href="https://github.com/abhishek-aditya/aegis" class="badge">
+    <a href="https://github.com/abhishek-aditya/AEGIS" class="badge">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.47.11-3.06 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.77.11 3.06.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.07.78 2.16v3.2c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
       GitHub
     </a>
@@ -289,12 +290,21 @@
 <section id="top" class="max-w-6xl mx-auto px-5 pt-14 pb-8">
   <div class="grid grid-cols-12 gap-8 items-end">
     <div class="col-span-12 lg:col-span-7">
-      <div class="kicker mb-4">Fig. 0 · Coordination, self-healed</div>
-      <h1 class="wordmark leading-[0.92] text-[58px] sm:text-[92px] lg:text-[118px]">AEGIS</h1>
+      <div class="kicker mb-4">Coordination, self-healed</div>
+      <!-- Halftone wordmark · progressive enhancement.
+           The <h1> below is the canonical, accessible AEGIS wordmark. When <canvas> is
+           available, the inline script (end of body) reveals #halftone-hero — a field of
+           brand-blue dots sampled from the wordmark that implode→settle on load and gently
+           drift (re-explode on hover/click) — and visually hides the plain <h1> (it stays
+           in the a11y tree). With no JS / no canvas, the plain wordmark stays fully visible. -->
+      <div id="halftone-wrap" class="relative">
+        <h1 id="hero-wordmark" class="wordmark leading-[0.92] text-[58px] sm:text-[92px] lg:text-[118px]">AEGIS</h1>
+        <canvas id="halftone-hero" class="hidden pointer-events-none absolute inset-0 z-0 w-full h-full select-none" aria-hidden="true"></canvas>
+      </div>
     </div>
     <div class="col-span-12 lg:col-span-5 lg:pb-3">
       <p class="serif text-[22px] leading-snug text-[color:var(--ink)]">
-        A reference manual for <span class="text-[color:var(--blue)] italic">self-healing distributed coordination.</span>
+        Raft-grade locks, leases &amp; config with an <span class="text-[color:var(--blue)] italic">LLM operations agent in the control plane — never the data plane.</span>
       </p>
       <p class="mono text-[12px] mt-4 text-[color:var(--ink-2)] uppercase tracking-[0.1em] leading-relaxed">
         Built &amp; illustrated by Abhishek Aditya.
@@ -314,9 +324,9 @@
   </div>
 
   <div class="mt-7 flex flex-wrap gap-3">
-    <a href="#quickstart" class="btn-blue">$ docker compose up</a>
-    <a href="#planes" class="btn-line">Read the design notes →</a>
-    <a href="https://github.com/abhishek-aditya/aegis" class="btn-line">View source ↗</a>
+    <a href="/aegis.pdf" class="btn-blue">Read the paper (PDF) →</a>
+    <a href="#quickstart" class="btn-line">Quickstart →</a>
+    <a href="#eval" class="btn-line">Benchmark results ↓</a>
   </div>
 </section>
 
@@ -374,7 +384,7 @@
         </p>
         <p>
           The <span class="text-[color:var(--blue)]">control plane</span> is an agentic Python
-          sidecar (LangGraph plus the Anthropic SDK) that observes telemetry, recommends config
+          sidecar (LangGraph, OpenRouter-backed) that observes telemetry, recommends config
           changes as GitHub PRs, and drafts postmortems as GitHub Issues.
         </p>
         <p>
@@ -384,7 +394,7 @@
       </div>
       <div class="mt-6 mono text-[11px] uppercase tracking-[0.14em] text-[color:var(--ink-3)] leading-relaxed border-l-2 border-[color:var(--blue)] pl-4">
         Data plane → Apache Ratis · Java 25<br/>
-        Control plane → Python · LangGraph · Anthropic SDK<br/>
+        Control plane → Python · LangGraph · OpenRouter<br/>
         Mutation path → GitHub PRs + Issues
       </div>
     </div>
@@ -392,10 +402,9 @@
     <!-- FIG_001 plate -->
     <div class="col-span-12 lg:col-span-8">
       <figure class="plate px-5 sm:px-10 py-7">
-        <span class="fig-tag">Fig_001</span>
         <span class="fig-desc">[ The two planes ]</span>
         <svg viewBox="0 0 760 580" class="w-full h-auto" role="img" aria-labelledby="fig1title fig1desc">
-          <title id="fig1title">FIG_001 · The two planes of AEGIS</title>
+          <title id="fig1title">The two planes of AEGIS</title>
           <desc id="fig1desc">Top: the deterministic data plane, with gRPC clients feeding a row of five Apache Ratis Raft nodes with one elected leader, exposing locks, leases and a key-value store. A telemetry-only boundary separates it from the bottom control plane, where a Python agent opens GitHub pull requests and issues for a human reviewer. The LLM never crosses the boundary line.</desc>
 
           <!-- ====== DATA PLANE label ====== -->
@@ -462,27 +471,27 @@
             <rect x="0" y="8" width="120" height="44" class="bp-stroke" stroke-width="1.3" rx="2"/>
             <rect x="48" y="20" width="24" height="18" class="bp-fill" stroke-width="1.3"/>
             <path d="M54 20 v-5 a6 6 0 0 1 12 0 v5" class="bp-stroke" stroke-width="1.3"/>
-            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">LOCKS · M2</text>
+            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">LOCKS</text>
           </g>
           <g transform="translate(358,180)">
             <!-- lease glyph (clock) -->
             <rect x="0" y="8" width="120" height="44" class="bp-stroke" stroke-width="1.3" rx="2"/>
             <circle cx="60" cy="29" r="11" class="bp-fill" stroke-width="1.3"/>
             <path d="M60 29 V21 M60 29 L66 33" class="bp-stroke" stroke-width="1.3"/>
-            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">LEASES · M2</text>
+            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">LEASES</text>
           </g>
           <g transform="translate(498,180)">
             <!-- KV glyph -->
             <rect x="0" y="8" width="120" height="44" class="bp-stroke" stroke-width="1.3" rx="2"/>
             <rect x="14" y="20" width="40" height="18" class="bp-fill" stroke-width="1.3"/>
             <rect x="66" y="20" width="40" height="18" class="bp-stroke" stroke-width="1.3"/>
-            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">KV+WATCH · M3</text>
+            <text x="60" y="50" text-anchor="middle" class="bp-label" font-size="9" dy="14">KV+WATCH</text>
           </g>
 
           <!-- ====== BOUNDARY: TELEMETRY ONLY ====== -->
           <g>
             <!-- caption sits in its own band above the boundary line -->
-            <text x="20" y="270" class="bp-label" font-size="9" fill="var(--ink-3)">Prometheus scrape + Redis Streams (M5)</text>
+            <text x="20" y="270" class="bp-label" font-size="9" fill="var(--ink-3)">Prometheus scrape + Redis Streams</text>
             <text x="740" y="270" text-anchor="end" class="bp-label" font-size="11" font-weight="700">TELEMETRY ONLY ↓</text>
             <line x1="20" y1="282" x2="740" y2="282" class="bp-stroke" stroke-width="2"/>
             <!-- downward telemetry arrow, clear of any text -->
@@ -549,10 +558,9 @@
   <div class="grid grid-cols-12 gap-10 items-start">
     <div class="col-span-12 lg:col-span-8 order-2 lg:order-1">
       <figure class="plate px-5 sm:px-10 py-7">
-        <span class="fig-tag">Fig_002</span>
         <span class="fig-desc">[ The safe closed loop ]</span>
         <svg viewBox="0 0 720 500" class="w-full h-auto" role="img" aria-labelledby="fig2title fig2desc">
-          <title id="fig2title">FIG_002 · The safe closed loop</title>
+          <title id="fig2title">The safe closed loop</title>
           <desc id="fig2desc">A left-to-right pipeline of five stages (detect, diagnose, propose-with-proof, constrain, human merges), each with a short caption, and a return loop arrow from the last stage back to the first.</desc>
 
           <!-- header label band -->
@@ -565,20 +573,20 @@
             <!-- DETECT -->
             <rect x="20" y="70" width="120" height="58" class="bp-fill" stroke-width="1.5"/>
             <text x="80" y="96" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">DETECT</text>
-            <text x="80" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">M6</text>
+            <text x="80" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">classifier</text>
             <!-- DIAGNOSE -->
             <rect x="160" y="70" width="120" height="58" class="bp-fill" stroke-width="1.5"/>
             <text x="220" y="96" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">DIAGNOSE</text>
-            <text x="220" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">M13</text>
+            <text x="220" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">RAG</text>
             <!-- PROPOSE-WITH-PROOF -->
             <rect x="300" y="64" width="120" height="70" fill="var(--blue)" stroke="var(--blue)" stroke-width="1.5"/>
             <text x="360" y="90" text-anchor="middle" fill="#fff" class="mono" font-size="11" font-weight="700">PROPOSE</text>
             <text x="360" y="104" text-anchor="middle" fill="#fff" class="mono" font-size="9" font-weight="600">WITH-PROOF</text>
-            <text x="360" y="120" text-anchor="middle" fill="#fff" class="mono" font-size="9">M11</text>
+            <text x="360" y="120" text-anchor="middle" fill="#fff" class="mono" font-size="9">verifier</text>
             <!-- CONSTRAIN -->
             <rect x="440" y="70" width="120" height="58" class="bp-fill" stroke-width="1.5"/>
             <text x="500" y="96" text-anchor="middle" class="bp-label" font-size="12" font-weight="700">CONSTRAIN</text>
-            <text x="500" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">M12</text>
+            <text x="500" y="112" text-anchor="middle" class="bp-label-ink" font-size="9">safety</text>
             <!-- HUMAN MERGES -->
             <rect x="580" y="70" width="120" height="58" class="bp-stroke" stroke-width="1.5"/>
             <text x="640" y="92" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">HUMAN</text>
@@ -626,14 +634,14 @@
           <g transform="translate(0,360)">
             <rect x="20" y="0" width="160" height="54" class="bp-stroke bp-dash" stroke-width="1.3"/>
             <text x="100" y="24" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">CHAOS IN</text>
-            <text x="100" y="40" text-anchor="middle" class="bp-label-ink" font-size="8">M9 chaos harness</text>
+            <text x="100" y="40" text-anchor="middle" class="bp-label-ink" font-size="8">chaos harness</text>
             <text x="270" y="20" text-anchor="middle" class="bp-label-ink" font-size="8">the loop above</text>
             <line x1="180" y1="27" x2="338" y2="27" class="bp-stroke" stroke-width="1.5"/>
             <path d="M330 22 L338 27 L330 32" class="bp-stroke" stroke-width="1.5"/>
 
             <rect x="540" y="0" width="160" height="54" class="bp-fill" stroke-width="1.3"/>
             <text x="620" y="24" text-anchor="middle" class="bp-label" font-size="11" font-weight="700">POSTMORTEM OUT</text>
-            <text x="620" y="40" text-anchor="middle" class="bp-label-ink" font-size="8">M8 drafter → Issue</text>
+            <text x="620" y="40" text-anchor="middle" class="bp-label-ink" font-size="8">drafter → Issue</text>
             <line x1="382" y1="27" x2="538" y2="27" class="bp-stroke" stroke-width="1.5"/>
             <path d="M530 22 L538 27 L530 32" class="bp-stroke" stroke-width="1.5"/>
           </g>
@@ -658,8 +666,7 @@
           propose.
         </p>
         <p class="mono text-[12px] uppercase tracking-[0.1em] text-[color:var(--ink-3)] leading-relaxed">
-          M11 counterfactual verify · M12 safety envelope · M13 RAG root-cause · the closed-loop
-          modules, in build.
+          safety envelope &amp; RAG root-cause, shipped · counterfactual sandbox verification on the roadmap.
         </p>
       </div>
     </div>
@@ -693,10 +700,9 @@
 
     <div class="col-span-12 lg:col-span-8">
       <figure class="plate px-5 sm:px-10 py-7">
-        <span class="fig-tag">Fig_003</span>
         <span class="fig-desc">[ Raft leader election ]</span>
         <svg viewBox="0 0 720 460" class="w-full h-auto" role="img" aria-labelledby="fig3title fig3desc">
-          <title id="fig3title">FIG_003 · Raft cluster and leader election</title>
+          <title id="fig3title">Raft cluster and leader election</title>
           <desc id="fig3desc">Five Raft nodes arranged in a ring with one central leader replicating its append-only log to four followers. A term counter reads term 42. A side schematic shows the append-only log with a committed entry boundary, and a chaos-in to postmortem-out motif.</desc>
 
           <text x="20" y="30" class="bp-label" font-size="12" font-weight="700">RAFT CLUSTER · 5 NODES · LOG REPLICATION</text>
@@ -723,8 +729,6 @@
             <line x1="286" y1="280" x2="343" y2="345"/>
             <!-- to node5 (lower-left) -->
             <line x1="234" y1="280" x2="177" y2="345"/>
-            <!-- to node6 (upper-left) -->
-            <line x1="228" y1="226" x2="148" y2="166"/>
           </g>
           <!-- ack arrowheads at the follower end, pointing back toward leader -->
           <g class="bp-stroke" stroke-width="1.2" fill="none">
@@ -732,7 +736,6 @@
             <path d="M368 159 L373 167 L364 170"/>
             <path d="M339 337 L344 346 L335 348"/>
             <path d="M185 337 L176 346 L181 337"/>
-            <path d="M152 159 L147 167 L156 170"/>
           </g>
 
           <!-- followers · labels placed radially OUTSIDE each ring circle -->
@@ -753,10 +756,6 @@
             <circle cx="160" cy="365" r="26" class="bp-fill" stroke-width="1.5"/>
             <text x="125" y="389" text-anchor="end" class="bp-label-ink" font-size="10">node5</text>
             <text x="125" y="401" text-anchor="end" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
-            <!-- node6 (upper-left) -->
-            <circle cx="127" cy="150" r="26" class="bp-fill" stroke-width="1.5"/>
-            <text x="95" y="142" text-anchor="end" class="bp-label-ink" font-size="10">node6</text>
-            <text x="95" y="154" text-anchor="end" class="bp-label" font-size="7.5" fill="var(--ink-3)">FOLLOWER</text>
           </g>
 
           <!-- leader at center -->
@@ -814,11 +813,11 @@
 
 <!-- ───────────────────────────── TABLE OF CONTENTS ───────────────────────────── -->
 <section id="contents" class="max-w-6xl mx-auto px-5 py-14">
-  <div class="kicker mb-2">§ 05 · Table of contents</div>
-  <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight mb-2">Thirteen modules.</h2>
+  <div class="kicker mb-2">§ 05 · Capabilities</div>
+  <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight mb-2">What AEGIS provides.</h2>
   <p class="serif text-[17px] text-[color:var(--ink-2)] max-w-2xl mb-8">
-    Ten shipped (M1–M10, real code + a 99-test agent suite); three in build to close the loop
-    (M11–M13).
+    A complete coordination service plus an operations agent confined to the control plane —
+    backed by a 99-test agent suite and a reproducible benchmark.
   </p>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-1">
@@ -826,33 +825,29 @@
     <div>
       <div class="kicker kicker-gray mb-3 pb-2 border-b border-[color:var(--ink-3)]">Data plane · deterministic</div>
       <div class="mono text-[13px] text-[color:var(--ink)] space-y-2.5">
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M1</span><span class="ml-3">Raft Core</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M2</span><span class="ml-3">Locks + Leases</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M3</span><span class="ml-3">KV Store + Watches</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M4</span><span class="ml-3">Client SDKs (Java · Python)</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M5</span><span class="ml-3">Telemetry Pipeline</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Raft consensus core (Apache Ratis · 5 nodes)</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Distributed locks + session leases with fencing tokens</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Versioned key–value config store with watches</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Mirror-image Java + Python client SDKs</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Telemetry pipeline (Prometheus + Redis Streams)</span></div>
       </div>
     </div>
     <!-- column 2: control plane -->
     <div class="mt-8 lg:mt-0">
       <div class="kicker kicker-gray mb-3 pb-2 border-b border-[color:var(--ink-3)]">Control plane · agentic</div>
       <div class="mono text-[13px] text-[color:var(--ink)] space-y-2.5">
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M6</span><span class="ml-3">Anomaly Classifier</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M7</span><span class="ml-3">Config Proposer</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M8</span><span class="ml-3">Postmortem Drafter</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M9</span><span class="ml-3">Chaos Harness</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
-        <div class="toc-row"><span class="text-[color:var(--blue)]">M10</span><span class="ml-3">Operator Dashboard</span><span class="lead"></span><span class="text-[color:var(--ink-3)]">done</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Deterministic anomaly classifier</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Safety-enveloped config proposer (GitHub PRs)</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">LLM-with-retrieval root-cause diagnosis</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Tool-using postmortem drafter (GitHub Issues)</span></div>
+        <div class="toc-row"><span class="text-[color:var(--blue)]">▪</span><span class="ml-3">Chaos harness + live operator dashboard</span></div>
       </div>
     </div>
   </div>
 
-  <div class="mt-8">
-    <div class="kicker mb-3 pb-2 border-b border-[color:var(--blue)]">The safe closed loop · in build</div>
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-x-14 gap-y-2.5 mono text-[13px] text-[color:var(--ink)]">
-      <div class="toc-row"><span class="text-[color:var(--blue)]">M11</span><span class="ml-3">Counterfactual Verification</span><span class="lead"></span><span class="text-[color:var(--blue)]">build</span></div>
-      <div class="toc-row"><span class="text-[color:var(--blue)]">M12</span><span class="ml-3">Safety Envelope</span><span class="lead"></span><span class="text-[color:var(--blue)]">build</span></div>
-      <div class="toc-row"><span class="text-[color:var(--blue)]">M13</span><span class="ml-3">RAG Root-Cause</span><span class="lead"></span><span class="text-[color:var(--blue)]">build</span></div>
-    </div>
+  <div class="mt-8 mono text-[12px] uppercase tracking-[0.12em] text-[color:var(--ink-3)] leading-relaxed border-l-2 border-[color:var(--blue)] pl-4">
+    On the roadmap → counterfactual sandbox verification that embeds an empirical before/after
+    proof in every proposed config change.
   </div>
 </section>
 
@@ -863,34 +858,41 @@
   <div class="grid grid-cols-12 gap-10 items-start">
     <div class="col-span-12 lg:col-span-4">
       <div class="kicker mb-3">§ 06 · Quickstart</div>
-      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Four lines to a cluster.</h2>
+      <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">One script to a cluster.</h2>
       <p class="serif text-[17px] text-[color:var(--ink-2)] mt-5">
-        Apple Silicon · Linux · Docker Desktop. Java 25, Python 3.10+. Build, verify, bring up a
-        live 5-node cluster, then run the agent pipeline against it.
+        Docker + Compose v2; Python 3.10+ for the agents. The <span class="mono text-[14px]">aegis-*.sh</span>
+        scripts bring up a live 5-node cluster with observability and the dashboard, run the test
+        suites, and tear it all down. <span class="mono text-[14px]">./aegis.sh</span> is the
+        interactive launcher.
       </p>
-      <a href="https://github.com/abhishek-aditya/aegis" class="btn-line mt-6">Open the repo ↗</a>
+      <a href="https://github.com/abhishek-aditya/AEGIS" class="btn-line mt-6">Open the repo ↗</a>
     </div>
     <div class="col-span-12 lg:col-span-8">
       <div class="terminal">
         <div class="t-bar"><span>aegis · zsh</span><span>~/code/AEGIS</span></div>
         <pre class="px-4 py-4 overflow-x-auto m-0"><span class="t-comment"># 1 · clone</span>
-<span class="t-prompt">$</span> <span class="t-cmd">git clone https://github.com/abhishek-aditya/aegis &amp;&amp; cd aegis</span>
+<span class="t-prompt">$</span> <span class="t-cmd">git clone https://github.com/abhishek-aditya/AEGIS &amp;&amp; cd AEGIS</span>
 
-<span class="t-comment"># 2 · build + test the Java reactor (Ratis · locks · KV · telemetry)</span>
-<span class="t-prompt">$</span> <span class="t-cmd">mvn -B verify</span>
+<span class="t-comment"># 2 · bring up a 5-node cluster + observability + dashboard</span>
+<span class="t-prompt">$</span> <span class="t-cmd">./aegis-up.sh --cluster locks</span>   <span class="t-comment"># or: --cluster kv</span>
+  <span class="t-prompt-b">→</span> dashboard  http://localhost:4400
+  <span class="t-prompt-b">→</span> grafana    http://localhost:3000  <span class="t-comment">(admin/admin)</span>
+  <span class="t-prompt-b">→</span> prometheus http://localhost:9090
 
-<span class="t-comment"># 3 · bring up the 5-node cluster + observability stack</span>
-<span class="t-prompt">$</span> <span class="t-cmd">docker compose up --build</span>
-  <span class="t-prompt-b">→</span> grafana   http://localhost:3000
-  <span class="t-prompt-b">→</span> dashboard http://localhost:4400
+<span class="t-comment"># 3 · run the test suites (offline, $0)</span>
+<span class="t-prompt">$</span> <span class="t-cmd">./aegis-test.sh --fast</span>   <span class="t-comment"># agents + benchmark + chaos</span>
+  <span class="t-ok">✓</span> <span class="t-comment">99 agent tests pass · benchmark baseline 33/33</span>
 
-<span class="t-comment"># 4 · run the control-plane agent pipeline (dry-run, no GitHub call)</span>
-<span class="t-prompt">$</span> <span class="t-cmd">cd agents &amp;&amp; pip install -e ".[dev]"</span>
-<span class="t-prompt">$</span> <span class="t-cmd">aegis-classifier --once | aegis-proposer --dry-run</span>
-  <span class="t-ok">✓</span> <span class="t-comment">99 tests pass · 7/7 fixture traces classify correctly</span></pre>
+<span class="t-comment"># 4 · score ConsensusOps-Bench with a real model (~$0.01)</span>
+<span class="t-prompt">$</span> <span class="t-cmd">agents/.venv/bin/python benchmark/run.py --diagnoser rag \</span>
+    <span class="t-cmd">--provider openrouter --model google/gemini-3.1-flash-lite</span>
+  <span class="t-ok">✓</span> <span class="t-comment">classification 1.000 · root-cause top-1 0.970 · top-3 1.000</span>
+
+<span class="t-comment"># tear down (add --volumes to wipe Raft state)</span>
+<span class="t-prompt">$</span> <span class="t-cmd">./aegis-down.sh --cluster all</span></pre>
       </div>
       <div class="mt-3 mono text-[11px] text-[color:var(--ink-3)] uppercase tracking-[0.12em]">
-        next → make chaos-slow · make chaos-cascade · tail -f chaos/events.jsonl
+        interactive launcher → ./aegis.sh · chaos → chaos/slow-follower.sh · tail -f chaos/events.jsonl
       </div>
     </div>
   </div>
@@ -905,31 +907,53 @@
       <div class="kicker mb-3">§ 07 · Evaluation</div>
       <h2 class="section-head text-[color:var(--ink)] text-[34px] leading-tight">Results, honestly.</h2>
       <p class="serif text-[17px] text-[color:var(--ink-2)] mt-5">
-        The contribution is the architectural invariant, plus the open-source artifact that makes
-        it concrete. Every config the agent proposes is logged with rationale, including the bad
-        ones. Negative results are documented, not hidden.
+        AEGIS ships <span class="text-[color:var(--blue)]">ConsensusOps-Bench</span> — 33 labelled
+        Raft incidents scoring anomaly classification and ranked root-cause. The deterministic
+        baseline is already near-perfect, and a one-cent LLM-with-retrieval run on a cheap Gemini
+        Flash model <strong>matches it exactly</strong>. The determinism lives in the free
+        classifier; the metered model is confined to advisory diagnosis.
       </p>
       <div class="plate mt-6 p-5">
-        <div class="kicker mb-3">Coming soon</div>
-        <p class="serif text-[16px] text-[color:var(--ink)]">
-          Counterfactual verification, safety red-team, and root-cause accuracy benchmarks are
-          <span class="text-[color:var(--blue)] font-[600]">coming soon.</span>
-        </p>
+        <div class="kicker mb-3">Full run · 33 incidents</div>
+        <div class="mono text-[13px] text-[color:var(--ink)] space-y-1.5">
+          <div>model · <span class="text-[color:var(--blue)]">google/gemini-3.1-flash-lite</span></div>
+          <div>wall-clock · 51.4 s &nbsp;(~1.6 s / incident)</div>
+          <div>API spend · <span class="text-[color:var(--blue)] font-[600]">$0.0088</span> &nbsp;(under one cent)</div>
+        </div>
       </div>
     </div>
     <div class="col-span-12 lg:col-span-7">
-      <div class="kicker kicker-gray mb-4 pb-2 border-b border-[color:var(--ink-3)]">Evaluation surface · forthcoming</div>
-      <div class="serif text-[16px] text-[color:var(--ink-2)] space-y-3.5">
-        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[01]</span><span>Anomaly classification accuracy on canned + chaos-injected traces.</span></div>
-        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[02]</span><span>Counterfactual verification: does the sandbox replay prove the proposed fix helps?</span></div>
-        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[03]</span><span>Safety red-team: 0 unsafe configs reach the PR queue; validator blocks 100%.</span></div>
-        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[04]</span><span>Root-cause accuracy: LLM-with-retrieval top-1/top-k vs the deterministic baseline.</span></div>
-        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[05]</span><span>Postmortem quality vs an alert-only baseline; SRE raters.</span></div>
-        <div class="flex gap-3"><span class="mono text-[color:var(--blue)] text-[12px] mt-1">[06]</span><span><span class="text-[color:var(--ink)]">ConsensusOps-Bench</span>: a reusable benchmark, a free byproduct of the M13 corpus.</span></div>
+      <div class="kicker kicker-gray mb-4 pb-2 border-b border-[color:var(--ink-3)]">ConsensusOps-Bench · scorecard</div>
+      <div class="mono text-[14px] text-[color:var(--ink)]">
+        <div class="grid grid-cols-12 text-[10px] uppercase tracking-[0.12em] text-[color:var(--ink-3)] pb-2 border-b border-[color:var(--ink-3)]">
+          <div class="col-span-6">Metric</div>
+          <div class="col-span-3 text-right">Baseline · $0</div>
+          <div class="col-span-3 text-right">LLM · $0.01</div>
+        </div>
+        <div class="grid grid-cols-12 py-2.5 border-b border-[color:var(--grid-strong)]">
+          <div class="col-span-6">Anomaly classification</div>
+          <div class="col-span-3 text-right text-[color:var(--blue)] font-[700]">1.000</div>
+          <div class="col-span-3 text-right text-[color:var(--blue)] font-[700]">1.000</div>
+        </div>
+        <div class="grid grid-cols-12 py-2.5 border-b border-[color:var(--grid-strong)]">
+          <div class="col-span-6">Root-cause · top-1</div>
+          <div class="col-span-3 text-right text-[color:var(--blue)] font-[700]">0.970</div>
+          <div class="col-span-3 text-right text-[color:var(--blue)] font-[700]">0.970</div>
+        </div>
+        <div class="grid grid-cols-12 py-2.5">
+          <div class="col-span-6">Root-cause · top-3</div>
+          <div class="col-span-3 text-right text-[color:var(--blue)] font-[700]">1.000</div>
+          <div class="col-span-3 text-right text-[color:var(--blue)] font-[700]">1.000</div>
+        </div>
       </div>
+      <p class="serif text-[15px] text-[color:var(--ink-2)] mt-4 leading-relaxed">
+        Perfect classification across all six anomaly classes. Root-cause top-1 misses exactly once —
+        a cascade where a proximate election storm masks a disk-bound follower — and recovers it at
+        top-3. Both columns share the same deterministic classifier; the LLM never classifies.
+      </p>
       <div class="mt-7 flex flex-wrap gap-3">
-        <a href="https://github.com/abhishek-aditya/aegis" class="btn-line">Read the paper · arXiv preprint coming soon</a>
-        <a href="https://github.com/abhishek-aditya/aegis/blob/main/DESIGN.md" class="btn-line">DESIGN.md · ADRs ↗</a>
+        <a href="/aegis.pdf" class="btn-blue">Read the paper (PDF) →</a>
+        <a href="https://github.com/abhishek-aditya/AEGIS/tree/main/benchmark" class="btn-line">Benchmark harness ↗</a>
       </div>
     </div>
   </div>
@@ -974,7 +998,7 @@
         <svg class="q-mark shrink-0 mt-1.5" width="13" height="13" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="#1d3bff" stroke-width="2"/></svg>
       </summary>
       <p class="serif text-[16px] text-[color:var(--ink-2)] mt-3 leading-relaxed">
-        A human closes the PR, and the cluster is unchanged. The safety envelope (M12) rejects unsafe
+        A human closes the PR, and the cluster is unchanged. The safety envelope rejects unsafe
         patches before a PR is even opened. The agent's only mutation pathway is the review queue;
         bad proposals become logged evidence for the paper.
       </p>
@@ -986,9 +1010,9 @@
         <svg class="q-mark shrink-0 mt-1.5" width="13" height="13" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="#1d3bff" stroke-width="2"/></svg>
       </summary>
       <p class="serif text-[16px] text-[color:var(--ink-2)] mt-3 leading-relaxed">
-        Determinism. The replay test that anchors M6 needs the same answer every run. The LLM
-        genuinely earns its keep in diagnosis and postmortem narration (M13, M8): comparison,
-        lesson-extraction, ranked root-cause, and that path is opt-in.
+        Determinism. The replay test that anchors the classifier needs the same answer every run. The LLM
+        genuinely earns its keep in diagnosis and postmortem narration — comparison, lesson-extraction,
+        and ranked root-cause — and that path is opt-in.
       </p>
     </details>
   </div>
@@ -1008,35 +1032,279 @@
     <div class="col-span-6 md:col-span-2">
       <div class="kicker kicker-gray mb-3">Data plane</div>
       <ul class="mono text-[12px] text-[color:var(--ink-2)] space-y-1.5 uppercase tracking-[0.05em]">
-        <li>M1 raft core</li><li>M2 locks+lease</li><li>M3 kv+watch</li><li>M4 client sdks</li><li>M5 telemetry</li>
+        <li>raft core</li><li>locks + leases</li><li>kv + watch</li><li>client sdks</li><li>telemetry</li>
       </ul>
     </div>
     <div class="col-span-6 md:col-span-2">
       <div class="kicker kicker-gray mb-3">Control plane</div>
       <ul class="mono text-[12px] text-[color:var(--ink-2)] space-y-1.5 uppercase tracking-[0.05em]">
-        <li>M6 classifier</li><li>M7 proposer</li><li>M8 postmortem</li><li>M9 chaos</li><li>M10 dashboard</li>
+        <li>classifier</li><li>proposer</li><li>postmortem</li><li>chaos</li><li>dashboard</li>
       </ul>
     </div>
     <div class="col-span-12 md:col-span-3">
       <div class="kicker kicker-gray mb-3">Links</div>
       <ul class="mono text-[12px] space-y-1.5 uppercase tracking-[0.05em]">
-        <li><a class="u" href="https://github.com/abhishek-aditya/aegis">GitHub repo ↗</a></li>
-        <li><a class="u" href="https://github.com/abhishek-aditya/aegis/blob/main/DESIGN.md">DESIGN.md ↗</a></li>
-        <li><a class="u" href="#eval">arXiv preprint · soon</a></li>
-        <li><a class="u" href="#contents">Module index →</a></li>
+        <li><a class="u" href="https://github.com/abhishek-aditya/AEGIS">GitHub repo ↗</a></li>
+        <li><a class="u" href="/aegis.pdf">Technical paper (PDF) ↗</a></li>
+        <li><a class="u" href="#eval">Benchmark results →</a></li>
+        <li><a class="u" href="#contents">Capabilities →</a></li>
       </ul>
-      <div class="mt-4 mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.1em] leading-relaxed">
-        Repo URL is a placeholder, may need updating.
-      </div>
     </div>
   </div>
   <div class="border-t border-[color:var(--ink-3)]">
     <div class="max-w-6xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-2 mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.14em]">
       <span>© 2026 AEGIS · MIT licensed · the LLM is never in the request path</span>
-      <span>Java 25 · Apache Ratis · LangGraph · Anthropic SDK</span>
+      <span>Java 25 · Apache Ratis · LangGraph · OpenRouter</span>
     </div>
   </div>
 </footer>
+
+<!-- ───────────────────────────── HALFTONE HERO · progressive enhancement ─────────────────────────────
+     Vanilla JS, no libraries, no external assets. The AEGIS wordmark is drawn to an offscreen
+     canvas, sampled on a grid into ~thousands of dots whose radius tracks sampled luminance, then
+     animated with requestAnimationFrame: an implode→settle on load + gentle drift, re-exploding on
+     hover/click. Degrades gracefully: if anything is unsupported the static <h1> wordmark stays. -->
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("halftone-hero");
+  var wrap = document.getElementById("halftone-wrap");
+  var wordmark = document.getElementById("hero-wordmark");
+  if (!canvas || !wrap || !wordmark) return;
+
+  var ctx;
+  try { ctx = canvas.getContext("2d"); } catch (e) { return; }
+  if (!ctx) return; // no canvas support → leave the static <h1> in place
+
+  // Honour reduced-motion: keep the crisp static wordmark, skip the animation entirely.
+  var reduceMotion = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) return;
+
+  // Brand palette (mirrors the CSS custom properties).
+  var INK = "#14140f";
+  var BLUE = "#1d3bff";
+  var BLUE_DARK = "#1530cc";
+  var PAPER = "#f7f7f2";
+
+  var DPR = Math.min(window.devicePixelRatio || 1, 2); // clamp for performance
+  var GRID = 6;          // px spacing between dots in CSS space (smaller = more dots)
+  var MAX_DOTS = 4600;   // hard cap
+  var dots = [];
+  var cssW = 0, cssH = 0;
+  var rafId = null;
+  var running = false;
+  var visible = true;
+  var start = 0;
+  var INTRO_MS = 1500;   // implode→settle duration
+  var settled = false;
+  var pointer = { x: -9999, y: -9999, active: false };
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+  // "AEGIS" as a 5x7 dot-matrix bitmap. Driving the settled dots from a fixed
+  // bitmap (rather than sampling a web font) guarantees a crisp, legible
+  // wordmark with no font-load timing or sampling fragility.
+  var GLYPH = {
+    A: ["01110","10001","10001","11111","10001","10001","10001"],
+    E: ["11111","10000","10000","11110","10000","10000","11111"],
+    G: ["01110","10001","10000","10111","10001","10001","01110"],
+    I: ["11111","00100","00100","00100","00100","00100","11111"],
+    S: ["01111","10000","10000","01110","00001","00001","11110"]
+  };
+
+  function buildDots() {
+    var rect = wrap.getBoundingClientRect();
+    cssW = Math.max(1, Math.round(rect.width));
+    cssH = Math.max(1, Math.round(rect.height));
+
+    var word = "AEGIS", LW = 5, LH = 7, GAPC = 1, SUB = 3;   // SUB = sub-dots per cell
+    var cols = word.length * LW + (word.length - 1) * GAPC;  // 29
+    var cell = Math.floor(Math.min(cssW * 0.86 / cols, cssH * 0.60 / LH));
+    if (cell < 6) cell = 6;
+    var sub = cell / SUB;
+    var gw = cols * cell, gh = LH * cell;
+    var ox = (cssW - gw) / 2, oy = (cssH - gh) / 2;
+    var cx = cssW / 2, cy = cssH / 2;
+    var R = sub * 0.40;
+
+    dots.length = 0;
+    var colCursor = 0;
+    for (var li = 0; li < word.length; li++) {
+      var pat = GLYPH[word.charAt(li)];
+      if (!pat) { colCursor += LW + GAPC; continue; }
+      for (var r = 0; r < LH; r++) {
+        for (var c = 0; c < LW; c++) {
+          if (pat[r].charAt(c) !== "1") continue;
+          for (var syi = 0; syi < SUB; syi++) {
+            for (var sxi = 0; sxi < SUB; sxi++) {
+              var px = ox + (colCursor + c) * cell + (sxi + 0.5) * sub;
+              var py = oy + r * cell + (syi + 0.5) * sub;
+              // implode origin: scattered ring around the centre that collapses inward.
+              var ang = Math.atan2(py - cy, px - cx) + (Math.random() - 0.5) * 1.4;
+              var spread = Math.max(cssW, cssH) * (0.55 + Math.random() * 0.5);
+              dots.push({
+                tx: px, ty: py, r: R,
+                x: cx + Math.cos(ang) * spread,
+                y: cy + Math.sin(ang) * spread,
+                delay: Math.random() * 0.4,            // staggered settle
+                ph: Math.random() * Math.PI * 2,       // drift phase
+                sp: 0.4 + Math.random() * 0.7,         // drift speed
+                amp: 0.4 + Math.random() * 0.9,        // drift amplitude (px)
+                col: Math.random() < 0.16 ? BLUE_DARK : BLUE
+              });
+              if (dots.length >= MAX_DOTS) return true;
+            }
+          }
+        }
+      }
+      colCursor += LW + GAPC;
+    }
+    return dots.length > 0;
+  }
+
+  function resize() {
+    if (!buildDots()) return false;
+    canvas.width = Math.round(cssW * DPR);
+    canvas.height = Math.round(cssH * DPR);
+    canvas.style.width = cssW + "px";
+    canvas.style.height = cssH + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    return true;
+  }
+
+  function draw(now) {
+    if (!running) return;
+    if (!start) start = now;
+    var elapsed = now - start;
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    var introT = Math.min(1, elapsed / INTRO_MS);
+    var drifting = introT >= 1;
+    var t = now / 1000;
+
+    for (var k = 0; k < dots.length; k++) {
+      var d = dots[k];
+      var dx, dy;
+      if (drifting) {
+        // settled: gentle drift around the target + reaction to the pointer (explode-on-hover).
+        var ox = Math.cos(t * d.sp + d.ph) * d.amp;
+        var oy = Math.sin(t * d.sp * 0.8 + d.ph) * d.amp;
+        dx = d.tx + ox;
+        dy = d.ty + oy;
+        if (pointer.active) {
+          var ddx = d.tx - pointer.x, ddy = d.ty - pointer.y;
+          var dist2 = ddx * ddx + ddy * ddy;
+          var R = 90;
+          if (dist2 < R * R) {
+            var dist = Math.sqrt(dist2) || 0.001;
+            var push = (R - dist) / R * 26;
+            dx += (ddx / dist) * push;
+            dy += (ddy / dist) * push;
+          }
+        }
+      } else {
+        // implode: scattered origin → target with a staggered ease.
+        var local = Math.max(0, (introT - d.delay) / (1 - d.delay));
+        var e = easeOutCubic(Math.min(1, local));
+        dx = lerp(d.x, d.tx, e);
+        dy = lerp(d.y, d.ty, e);
+      }
+
+      ctx.beginPath();
+      ctx.arc(dx, dy, d.r, 0, Math.PI * 2);
+      ctx.fillStyle = d.col;   // mostly royal blue, a few darker for subtle depth
+      ctx.fill();
+    }
+
+    if (drifting && !settled) settled = true;
+
+    // Keep animating while visible (drift is cheap at ≤4600 dots & clamped DPR).
+    rafId = window.requestAnimationFrame(draw);
+  }
+
+  function play() {
+    if (running || !visible) return;
+    running = true;
+    rafId = window.requestAnimationFrame(draw);
+  }
+  function pause() {
+    running = false;
+    if (rafId) { window.cancelAnimationFrame(rafId); rafId = null; }
+  }
+  function reExplode() {
+    // re-scatter origins and replay the implode→settle.
+    var cx = cssW / 2, cy = cssH / 2;
+    for (var k = 0; k < dots.length; k++) {
+      var d = dots[k];
+      var ang = Math.atan2(d.ty - cy, d.tx - cx) + (Math.random() - 0.5) * 1.6;
+      var spread = Math.max(cssW, cssH) * (0.5 + Math.random() * 0.55);
+      d.x = cx + Math.cos(ang) * spread;
+      d.y = cy + Math.sin(ang) * spread;
+      d.delay = Math.random() * 0.4;
+    }
+    start = 0; settled = false;
+    play();
+  }
+
+  function activate() {
+    if (!resize()) return; // sampling failed → keep static <h1>
+    // Swap: dots become the visible wordmark, the <h1> stays for screen readers / no-JS.
+    canvas.classList.remove("hidden");
+    wordmark.style.visibility = "hidden";
+    play();
+  }
+
+  // Pause the rAF loop whenever the hero scrolls out of view.
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      visible = entries[0].isIntersecting;
+      if (visible) play(); else pause();
+    }, { threshold: 0.01 });
+    io.observe(wrap);
+  }
+
+  // Interactions: hover drifts the field apart, click/tap re-explodes it.
+  wrap.style.cursor = "pointer";
+  wrap.addEventListener("pointermove", function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    pointer.x = ev.clientX - rect.left;
+    pointer.y = ev.clientY - rect.top;
+    pointer.active = true;
+  });
+  wrap.addEventListener("pointerleave", function () { pointer.active = false; });
+  wrap.addEventListener("click", reExplode);
+
+  // Re-sample on resize (debounced) so the dot wordmark stays sharp & fitted.
+  var rt = null;
+  window.addEventListener("resize", function () {
+    if (rt) clearTimeout(rt);
+    rt = setTimeout(function () {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      if (resize()) { start = 0; settled = false; play(); }
+    }, 180);
+  });
+
+  // Kick off once fonts are ready so the Silkscreen raster matches the live wordmark.
+  function init() {
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(activate).catch(activate);
+      // Safety net in case fonts.ready never resolves.
+      setTimeout(function () { if (canvas.classList.contains("hidden")) activate(); }, 1200);
+    } else {
+      activate();
+    }
+  }
+
+  if (document.readyState === "complete" || document.readyState === "interactive") {
+    init();
+  } else {
+    window.addEventListener("DOMContentLoaded", init);
+  }
+})();
+</script>
 
 </body>
 </html>

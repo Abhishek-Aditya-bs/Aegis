@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# AEGIS — 5-node Raft cluster (M1) running the Lock + Lease service (M2).
+# AEGIS — 5-node Raft cluster running the Lock + Lease service.
 # Each node exposes:
 #   - HTTP   :808x (cluster status + actuator)
 #   - gRPC   :700x (LockService)

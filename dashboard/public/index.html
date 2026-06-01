@@ -7,35 +7,153 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..600&display=swap" rel="stylesheet" />
+
+<!-- Align Tailwind's palette to the AEGIS marketing-site blueprint theme.
+     The dashboard JS injects fixed Tailwind color tokens (sky/slate/emerald/
+     amber/rose) at runtime; remapping those scales here re-themes the live
+     UI with zero JS changes. sky = the electric royal-blue brand accent. -->
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Newsreader', 'Georgia', 'serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'SF Mono', 'monospace'],
+        },
+        colors: {
+          // brand accent (leader / live / links) → electric royal blue
+          sky: {
+            50:  '#eef0ff', 100: '#dfe3ff', 200: '#c2c9ff', 300: '#8e9dff',
+            400: '#5d76ff', 500: '#1d3bff', 600: '#1530cc', 700: '#11279f',
+            800: '#0d1f7a', 900: '#0c1326',
+          },
+          // neutrals → warm paper + blueprint ink
+          slate: {
+            50:  '#f7f7f2', 100: '#efeee6', 200: '#dedccd', 300: '#c5c2ac',
+            400: '#9c9a8b', 500: '#7a7a6f', 600: '#5b5b51', 700: '#44443c',
+            800: '#2a2a23', 900: '#14140f',
+          },
+        },
+      },
+    },
+  };
+</script>
+
 <style>
-  :root { --ink: #0b1020; --paper: #f4f6fb; --accent: #38bdf8; --warn: #f59e0b; --crit: #ef4444; --ok: #22c55e; }
-  html, body { background: var(--paper); }
-  body { font-family: 'Inter', system-ui, sans-serif; color: var(--ink); }
-  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-  .pulse-leader { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); animation: pulse 2.4s infinite; }
-  @keyframes pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
-    70%  { box-shadow: 0 0 0 18px rgba(56, 189, 248, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+  :root {
+    --paper: #f7f7f2;      /* warm paper */
+    --paper-2: #efeee6;    /* slightly darker panel */
+    --ink: #14140f;        /* near-black body */
+    --ink-2: #44443c;      /* muted ink */
+    --ink-3: #7a7a6f;      /* faint ink */
+    --blue: #1d3bff;       /* electric royal blue accent */
+    --blue-2: #1530cc;     /* darker blue */
+    --blue-pale: rgba(29,59,255,0.08);
+    --grid: rgba(29,59,255,0.07);
+    --grid-strong: rgba(29,59,255,0.13);
   }
-  .scrollbox::-webkit-scrollbar { width: 6px; }
-  .scrollbox::-webkit-scrollbar-thumb { background: rgba(11, 16, 32, 0.2); border-radius: 3px; }
+
+  html, body { background: var(--paper); }
+  body {
+    font-family: "Newsreader", Georgia, serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    /* graph-paper grid: fine 24px cells + heavier 120px major lines */
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      linear-gradient(var(--grid-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
+    background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    background-position: -1px -1px;
+    background-attachment: fixed;
+  }
+
+  .mono { font-family: "JetBrains Mono", ui-monospace, "SF Mono", monospace; }
+
+  /* dot-matrix display wordmark, as on the marketing site */
+  .wordmark {
+    font-family: "Silkscreen", "JetBrains Mono", monospace;
+    font-weight: 700;
+    letter-spacing: -0.16em;
+    color: var(--blue);
+  }
+  /* mono technical kicker label */
+  .kicker {
+    font-family: "JetBrains Mono", monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  .section-head { font-family: "Newsreader", Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
+
+  /* blueprint plate: graph-paper panel with royal-blue hairline border + corner ticks */
+  .plate {
+    position: relative;
+    border: 1px solid var(--blue);
+    border-radius: 0;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      var(--paper);
+    background-size: 24px 24px, 24px 24px, auto;
+  }
+  .plate::before, .plate::after {
+    content: "";
+    position: absolute;
+    width: 9px; height: 9px;
+    border: 1px solid var(--blue);
+  }
+  .plate::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+  .plate::after  { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+  /* dotted divider band (row of small squares), straight from the marketing site */
+  .divider-band {
+    height: 12px;
+    background-image: repeating-linear-gradient(
+      90deg, var(--blue) 0px, var(--blue) 4px, transparent 4px, transparent 12px);
+    background-size: 12px 4px;
+    background-repeat: repeat-x;
+    background-position: center;
+    opacity: 0.85;
+  }
+
+  /* badge — mono small-caps, matches the marketing-site .badge */
+  .badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 600;
+    border: 1px solid var(--blue); color: var(--blue);
+    padding: 3px 8px; display: inline-flex; align-items: center; gap: 6px;
+  }
+
+  a { color: var(--blue); text-decoration: none; }
+  a.u { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a.u:hover { color: var(--blue-2); text-decoration-thickness: 2px; }
+
+  .pulse-leader { box-shadow: 0 0 0 0 rgba(29, 59, 255, 0.6); animation: pulse 2.4s infinite; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(29, 59, 255, 0.55); }
+    70%  { box-shadow: 0 0 0 18px rgba(29, 59, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(29, 59, 255, 0); }
+  }
+
+  ::selection { background: var(--blue); color: #fff; }
+  .scrollbox::-webkit-scrollbar { width: 8px; }
+  .scrollbox::-webkit-scrollbar-thumb { background: var(--blue); }
+  .scrollbox::-webkit-scrollbar-track { background: var(--paper-2); }
 </style>
 </head>
 <body class="min-h-screen">
-  <header class="border-b border-slate-200 bg-white">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+  <header class="sticky top-0 z-40 border-b border-[color:var(--blue)] bg-[color:var(--paper)]/92 backdrop-blur-sm">
+    <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <div class="h-8 w-8 rounded bg-slate-900 flex items-center justify-center">
-          <span class="mono text-sky-300 font-bold">Æ</span>
-        </div>
-        <div>
-          <div class="font-semibold leading-tight">AEGIS Dashboard</div>
-          <div class="text-[11px] text-slate-500 mono">M10 · operator view</div>
-        </div>
+        <span class="wordmark text-[20px] leading-none">AEGIS</span>
+        <span class="mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.18em] hidden sm:inline">/ operator view</span>
       </div>
-      <div class="flex items-center gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2 text-xs">
         <span id="cluster-badge" class="mono px-2 py-1 rounded bg-slate-100">cluster=…</span>
         <span id="leader-badge" class="mono px-2 py-1 rounded bg-slate-100">leader=…</span>
         <span id="updated-badge" class="mono px-2 py-1 rounded bg-slate-100">refresh …</span>
@@ -43,17 +161,30 @@
     </div>
   </header>
 
+  <!-- masthead strip · mirrors the marketing-site tagline band -->
+  <div class="max-w-7xl mx-auto px-6 pt-7 pb-1 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+    <span class="kicker text-[11px]">Fig. 10 · Operator dashboard</span>
+    <span class="section-head text-[color:var(--ink)] text-[20px]">Chaos in, postmortems out.</span>
+    <span class="serif italic text-[15px] text-[color:var(--ink-2)]" style="font-family:'Newsreader',Georgia,serif;">
+      Live cluster · read-only telemetry surface.
+    </span>
+  </div>
+  <div class="divider-band max-w-7xl mx-auto mt-3"></div>
+
   <main class="max-w-7xl mx-auto px-6 py-8 grid grid-cols-12 gap-6">
     <!-- Cluster topology -->
     <section class="col-span-12 lg:col-span-7">
-      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5">
+      <div class="plate p-5">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="font-semibold">Cluster topology</h2>
-          <span class="text-xs mono text-slate-500">5-node Raft · <span id="quorum">…</span></span>
+          <div>
+            <div class="kicker text-[10px] mb-1">§ Topology</div>
+            <h2 class="section-head text-[18px]">Cluster topology</h2>
+          </div>
+          <span class="text-xs mono text-[color:var(--ink-3)] uppercase tracking-wider">5-node Raft · <span id="quorum">…</span></span>
         </div>
         <div id="topology" class="grid grid-cols-5 gap-3"></div>
-        <div class="mt-4 text-xs text-slate-500">
-          Leader is highlighted in <span class="text-sky-500 font-medium">sky</span>. Offline nodes go red.
+        <div class="mt-4 text-xs text-[color:var(--ink-2)]" style="font-family:'JetBrains Mono',monospace;">
+          Leader is highlighted in <span class="text-sky-500 font-medium">blue</span>. Offline nodes go red.
           Each card shows <span class="mono">term</span> and the last applied log index.
         </div>
       </div>
@@ -61,10 +192,13 @@
 
     <!-- Chaos events / annotations -->
     <section class="col-span-12 lg:col-span-5">
-      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5 h-full">
+      <div class="plate p-5 h-full">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="font-semibold">Chaos overlay</h2>
-          <span class="text-xs text-slate-500">last <span id="chaos-count">0</span> events</span>
+          <div>
+            <div class="kicker text-[10px] mb-1">§ Chaos</div>
+            <h2 class="section-head text-[18px]">Chaos overlay</h2>
+          </div>
+          <span class="text-xs mono text-[color:var(--ink-3)] uppercase tracking-wider">last <span id="chaos-count">0</span> events</span>
         </div>
         <ol id="chaos-list" class="space-y-2 text-sm mono scrollbox" style="max-height: 320px; overflow:auto;"></ol>
       </div>
@@ -72,10 +206,13 @@
 
     <!-- Telemetry stream -->
     <section class="col-span-12 lg:col-span-7">
-      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5">
+      <div class="plate p-5">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="font-semibold">Live telemetry stream</h2>
-          <span id="sse-state" class="text-xs mono text-slate-500">SSE connecting…</span>
+          <div>
+            <div class="kicker text-[10px] mb-1">§ Telemetry</div>
+            <h2 class="section-head text-[18px]">Live telemetry stream</h2>
+          </div>
+          <span id="sse-state" class="text-xs mono text-[color:var(--ink-3)]">SSE connecting…</span>
         </div>
         <ol id="telemetry-list" class="space-y-1.5 text-xs mono scrollbox" style="max-height: 420px; overflow:auto;"></ol>
       </div>
@@ -83,35 +220,49 @@
 
     <!-- Anomalies feed (built from telemetry stream) -->
     <section class="col-span-12 lg:col-span-5">
-      <div class="bg-white border border-slate-200 rounded-lg shadow-sm p-5">
+      <div class="plate p-5">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="font-semibold">Anomaly signals</h2>
-          <span class="text-xs text-slate-500">derived from the stream</span>
+          <div>
+            <div class="kicker text-[10px] mb-1">§ Anomalies</div>
+            <h2 class="section-head text-[18px]">Anomaly signals</h2>
+          </div>
+          <span class="text-xs mono text-[color:var(--ink-3)] uppercase tracking-wider">derived from the stream</span>
         </div>
         <ul id="anomaly-list" class="space-y-2 text-sm scrollbox" style="max-height: 420px; overflow:auto;"></ul>
       </div>
     </section>
 
-    <!-- Architecture sketch / invariant note -->
+    <!-- Architecture sketch / invariant note · deep blueprint-ink terminal panel -->
     <section class="col-span-12">
-      <div class="bg-slate-900 text-slate-100 rounded-lg p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div class="relative p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
+           style="background:#0c1326; color:#e9e9df; border:1px solid rgba(29,59,255,0.32);
+                  box-shadow:0 14px 38px -16px rgba(12,19,38,0.65), 0 0 0 1px rgba(29,59,255,0.05);">
         <div>
-          <div class="text-xs uppercase tracking-widest text-sky-300 mb-1">Architectural invariant</div>
-          <div class="font-semibold text-lg">The LLM is never in the data path.</div>
-          <div class="text-sm text-slate-400 mt-1">M6 + M7 + M8 consume this dashboard's telemetry surface; they never write to the cluster directly.</div>
+          <div class="kicker text-[10px] mb-2" style="color:#8e9dff;">Architectural invariant</div>
+          <div class="section-head text-lg" style="color:#f2f3fb;">The LLM is never in the data path.</div>
+          <div class="text-sm mt-1" style="color:#8b97c4; font-family:'Newsreader',Georgia,serif;">The control-plane agents consume this dashboard's telemetry surface; they never write to the cluster directly.</div>
         </div>
-        <div class="text-xs mono text-slate-400 leading-relaxed">
-          <div><span class="text-emerald-300">data plane</span> · Apache Ratis · Java 25 · gRPC + Protobuf</div>
-          <div><span class="text-sky-300">control plane</span> · Python · LangGraph · Claude Agent SDK</div>
-          <div><span class="text-amber-300">mutation pathway</span> · PRs (M7) + Issues (M8) only · human review gate</div>
+        <div class="text-xs mono leading-relaxed" style="color:#8b97c4;">
+          <div><span style="color:#57d98a;">data plane</span> · Apache Ratis · Java 25 · gRPC + Protobuf</div>
+          <div><span style="color:#8e9dff;">control plane</span> · Python · LangGraph · Claude Agent SDK</div>
+          <div><span style="color:#f59e0b;">mutation pathway</span> · PRs + Issues only · human review gate</div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="max-w-7xl mx-auto px-6 pb-12 text-xs text-slate-500 mono">
-    AEGIS · Self-Healing Distributed Coordination Service · M10 dashboard ·
-    <a class="underline" href="https://github.com/abhishek-aditya/AEGIS">source</a>
+  <div class="divider-band max-w-7xl mx-auto"></div>
+  <footer class="border-t-2 border-[color:var(--blue)] mt-3">
+    <div class="max-w-7xl mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-baseline gap-3">
+        <span class="wordmark text-[16px]">AEGIS</span>
+        <span class="mono text-[10px] text-[color:var(--ink-3)] uppercase tracking-[0.14em]">Self-Healing Distributed Coordination · operator dashboard</span>
+      </div>
+      <a class="badge" href="https://github.com/abhishek-aditya/AEGIS">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.47.11-3.06 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.77.11 3.06.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.07.78 2.16v3.2c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
+        Source
+      </a>
+    </div>
   </footer>
 
 <script>
@@ -261,8 +412,8 @@
 
   function maybeAddAnomaly({ fields }) {
     // Rolling 60s window over the SSE feed, applying a tiny subset of the
-    // M6 rules so the dashboard can flag without a separate classifier
-    // process. Real M6 anomalies arrive on a different channel.
+    // anomaly-classifier rules so the dashboard can flag without running the
+    // full classifier. Real classifier anomalies arrive on a different channel.
     anomalyWindow.push({ at: Date.now(), type: fields.type, fields });
     const cutoff = Date.now() - 60_000;
     while (anomalyWindow.length && anomalyWindow[0].at < cutoff) anomalyWindow.shift();

@@ -1,0 +1,31 @@
+# -----------------------------------------------------------------------------
+# Telemetry overlay — KV cluster.
+#
+# Same as telemetry.locks.yml but for the kv-node* services. Layer it into the
+# KV compose project alongside observability so the `aegis-redis` hostname
+# resolves:
+#
+#   docker compose -f docker-compose.kv.yml \
+#                  -f observability/docker-compose.yml \
+#                  -f observability/telemetry.kv.yml up -d --build
+#
+# See telemetry.locks.yml for why this is a separate overlay (eager Redis
+# connect at boot).
+# -----------------------------------------------------------------------------
+
+services:
+  kv-node1:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  kv-node2:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  kv-node3:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  kv-node4:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"
+  kv-node5:
+    environment:
+      AEGIS_TELEMETRY_REDIS_URL: "redis://aegis-redis:6379"

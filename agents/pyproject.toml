@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aegis-agents"
 version = "0.1.0"
-description = "Control-plane agents for the AEGIS distributed coordination service (M6 classifier + M7 proposer)."
+description = "Control-plane agents for the AEGIS distributed coordination service (anomaly classifier + config proposer)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -24,7 +24,7 @@ dev = [
     "pytest>=8",
     "responses>=0.25",
 ]
-# Optional: enables the `--use-claude` LLM-narrated postmortem strategy (M8).
+# Optional: enables the `--use-claude` LLM-narrated postmortem strategy.
 # The default template strategy needs none of this — install with
 # `pip install -e ".[claude]"` only when you want LLM narration.
 claude = [

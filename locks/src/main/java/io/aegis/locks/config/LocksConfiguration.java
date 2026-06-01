@@ -1,5 +1,6 @@
 package io.aegis.locks.config;
 
+import io.aegis.core.config.RaftClusterProperties;
 import io.aegis.core.raft.RaftClient;
 import io.aegis.core.raft.RaftServerHolder;
 import io.aegis.core.telemetry.GrpcServerTimingInterceptor;
@@ -25,9 +26,15 @@ public class LocksConfiguration {
         return new LockEventBus();
     }
 
+    // Depend on RaftClusterProperties (a leaf @ConfigurationProperties bean) for
+    // the node's self-id rather than on RaftServerHolder. RaftServerHolder needs
+    // the StateMachine (= lockStateMachine -> lockMetrics), so injecting it here
+    // formed a bean cycle (raftServerHolder -> stateMachine -> lockStateMachine ->
+    // lockMetrics -> raftServerHolder) that prevented startup. selfId() reads the
+    // same value straight from configuration, so this is cycle-free.
     @Bean
-    public LockMetrics lockMetrics(MeterRegistry registry, RaftServerHolder holder) {
-        return new LockMetrics(registry, holder.selfId());
+    public LockMetrics lockMetrics(MeterRegistry registry, RaftClusterProperties raftProps) {
+        return new LockMetrics(registry, raftProps.selfId());
     }
 
     @Bean

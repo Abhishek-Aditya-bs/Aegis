@@ -13,7 +13,7 @@
 
     <artifactId>aegis-client-java</artifactId>
     <name>AEGIS Java Client</name>
-    <description>M4 — Idiomatic Java client for the AEGIS lock + K-V services.
+    <description>Idiomatic Java client for the AEGIS lock + K-V services.
         Scoped locks with automatic lease renewal, watch streams, multi-endpoint failover.
         Depends only on the *-api proto jars; brings no Spring Boot / Raft transitively.</description>
 

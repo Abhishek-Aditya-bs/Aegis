@@ -1,7 +1,7 @@
 # AEGIS configuration repository
 
 This directory holds the versioned configuration consumed by the AEGIS data
-plane. **The M7 proposer agent opens pull requests against the files in here**
+plane. **The config proposer agent opens pull requests against the files in here**
 when telemetry suggests a tuning change. A human reviewer always has the last
 word — the agent's only mutation pathway is the PR queue.
 

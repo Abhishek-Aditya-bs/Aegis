@@ -322,12 +322,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--api-key", default=None,
                    help="API key for --diagnoser rag (else OPENROUTER_API_KEY / "
                         "ANTHROPIC_API_KEY from the environment).")
+    p.add_argument("--limit", type=int, default=0,
+                   help="Score only the first N incidents (deterministic order). 0 = full "
+                        "corpus (33). Use a small N to cap LLM cost on --diagnoser rag.")
     p.add_argument("--json", action="store_true",
                    help="Emit the machine-readable scorecard as JSON.")
     args = p.parse_args(argv)
 
     diagnoser = _build_diagnoser(args)
     corpus = load_corpus(args.corpus_dir)
+    if args.limit and args.limit > 0:
+        corpus = corpus[: args.limit]
     corpus_dir = str(args.corpus_dir) if args.corpus_dir is not None else None
     card = run_benchmark(corpus, diagnoser=diagnoser, k=args.k, corpus_dir=corpus_dir)
 

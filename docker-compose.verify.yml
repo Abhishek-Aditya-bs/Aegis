@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# M11 verification-sandbox overlay.
+# Counterfactual verification sandbox overlay.
 #
 # Used ONLY by the proposer's DockerSandboxRunner, layered on top of the base
 # compose file:

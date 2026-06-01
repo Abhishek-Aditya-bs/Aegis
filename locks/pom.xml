@@ -12,7 +12,7 @@
 
     <artifactId>aegis-locks</artifactId>
     <name>AEGIS Locks</name>
-    <description>M2 — Lock + Lease service (Chubby-style) over Raft.</description>
+    <description>Lock + Lease service (Chubby-style) over Raft.</description>
 
     <dependencies>
         <dependency>

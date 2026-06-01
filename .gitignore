@@ -22,6 +22,17 @@ node_modules/
 # Chaos harness runtime event log — would misrepresent cluster state if committed
 chaos/events.jsonl
 
+# Live benchmark run artifacts (real LLM numbers + raw provider responses) — local only
+benchmark-results/
+
+# LaTeX build artifacts — the paper/*.tex source and compiled paper/aegis.pdf are tracked
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+paper/*.out
+paper/*.toc
+
 # Planning / design docs — used only during implementation, not part of the public repo
 DESIGN.md
 progress.md
@@ -31,6 +42,7 @@ spec.md
 # Local tooling, editor, and runtime state (may contain account info / secrets)
 .claude/
 .wrangler/
+.aegis-run/
 
 # Environment files — real secrets stay local; the .env.example template is tracked
 .env

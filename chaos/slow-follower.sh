@@ -3,7 +3,7 @@
 # classifier output: slow_follower (warning → critical as latency rises).
 #
 # Mechanism: `tc qdisc add netem delay <ms>` shapes egress on the
-# container's eth0. Requires iproute2 in the image — the M9 Dockerfile
+# container's eth0. Requires iproute2 in the image — the chaos Dockerfile
 # tweak adds it.
 #
 # Usage:

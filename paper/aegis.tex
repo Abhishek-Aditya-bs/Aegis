@@ -1,0 +1,996 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------------------
+% Packages
+% ---------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds,calc}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\usepackage[hidelinks]{hyperref}
+
+% Allow long typewriter identifiers (e.g. aegis_raft_log_lag) to break at
+% underscores so they never overflow the margin.
+\renewcommand{\_}{\textunderscore\allowbreak}
+
+% Last-resort interword stretch so long unbreakable code tokens never push a
+% line past the right margin.
+\emergencystretch=3em
+
+% ---------------------------------------------------------------------------
+% Colours
+% ---------------------------------------------------------------------------
+\definecolor{aegisblue}{RGB}{30,80,150}
+\definecolor{aegisgreen}{RGB}{30,120,80}
+\definecolor{aegisgrey}{RGB}{90,90,95}
+\definecolor{aegisred}{RGB}{170,45,45}
+\definecolor{panelblue}{RGB}{225,235,248}
+\definecolor{panelgreen}{RGB}{225,242,232}
+\definecolor{panelgrey}{RGB}{236,236,238}
+\definecolor{panelyellow}{RGB}{250,244,222}
+
+% ---------------------------------------------------------------------------
+% Caption + listings style
+% ---------------------------------------------------------------------------
+\captionsetup{font=small,labelfont=bf}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{aegisgrey},
+  framesep=4pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  backgroundcolor=\color{panelgrey!40},
+}
+
+% ---------------------------------------------------------------------------
+% Reusable TikZ styles
+% ---------------------------------------------------------------------------
+\tikzset{
+  box/.style={
+    draw=aegisgrey, rounded corners=2pt, align=center,
+    inner sep=5pt, font=\small, line width=0.6pt},
+  dbox/.style={box, fill=panelblue, draw=aegisblue},
+  cbox/.style={box, fill=panelgreen, draw=aegisgreen},
+  tbox/.style={box, fill=panelyellow, draw=aegisgrey},
+   obox/.style={box, fill=white},
+  flow/.style={-{Stealth[length=2.4mm]}, line width=0.7pt, draw=aegisgrey},
+  flowblue/.style={flow, draw=aegisblue},
+  flowgreen/.style={flow, draw=aegisgreen},
+  flowstrong/.style={-{Stealth[length=2.8mm]}, line width=1.0pt, draw=aegisred},
+  edgelbl/.style={font=\scriptsize\itshape, fill=white, inner sep=1.5pt},
+}
+
+% ---------------------------------------------------------------------------
+\title{\textbf{AEGIS: A Self-Healing Distributed Coordination Service\\
+with a Control-Plane-Confined LLM Operations Agent}}
+\author{Abhishek Aditya}
+\date{June 2026}
+
+\begin{document}
+\maketitle
+
+% ===========================================================================
+\begin{abstract}
+\noindent
+Distributed coordination services --- the Chubby/ZooKeeper/etcd class of
+systems that underpin leader election, distributed locking, and configuration
+storage for modern infrastructure --- are correctness-critical and
+operationally expensive. A recurring temptation is to apply large language
+model (LLM) reasoning directly to consensus: choosing replication targets,
+vetoing log entries, or auto-applying tuning changes in real time. We argue this
+is exactly wrong. Consensus correctness rests on \emph{deterministic
+replication} --- every replica applying the same log entry must reach the same
+state --- and a non-deterministic model in that path breaks the guarantee that
+makes the system safe.
+
+We present \textsc{Aegis}, a self-healing distributed coordination service that
+takes the opposite structural stance. The \emph{data plane} is a five-node
+Apache Ratis (Raft) cluster in Java~25 exposing distributed locks with fencing
+tokens, session leases, and a versioned key--value configuration store over
+gRPC; it contains no LLM and no Python. A separate \emph{control plane} runs a
+Python operations agent that classifies anomalies with deterministic heuristics
+(\emph{not} the LLM), proposes configuration fixes through a deterministic
+safety envelope as human-reviewed GitHub pull requests, and drafts incident
+postmortems. The two planes share a \emph{telemetry surface}
+(Prometheus pull plus Redis Streams push), never a \emph{mutation surface}: the
+agent's sole pathway to the cluster is a pull request a human merges. This is
+the project's load-bearing invariant (ADR-001).
+
+We also release \textsc{ConsensusOps-Bench}, a reusable benchmark of 33 labelled
+Raft incidents scoring two capabilities --- anomaly classification and ranked
+root-cause diagnosis. On this corpus the deterministic baseline achieves perfect
+classification (33/33) and root-cause top-1 0.970 / top-3 1.000. A
+LLM-with-retrieval diagnoser (a low-cost Gemini Flash model with retrieval)
+\emph{matches the deterministic baseline exactly} --- top-1 0.970, top-3 1.000
+--- in 51.4\,s and \$0.0088 of API spend for the full run. The headline finding:
+a cheap model with good retrieval suffices for diagnosis, the determinism lives
+in the free classifier, and neither ever touches the data path.
+\end{abstract}
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Distributed coordination services are the quiet foundation of modern cloud
+infrastructure. Every Kubernetes cluster, every Cassandra ring, every
+distributed lock manager depends on a Chubby~\cite{burrows2006chubby},
+ZooKeeper~\cite{zookeeper}, or etcd~\cite{etcd}-class system to elect leaders,
+hold locks, and store configuration consistently. These systems are
+correctness-first: they sit beneath everything else, so a bug becomes everyone's
+bug. They are also operationally expensive. Split-brain scares, lease
+starvation, slow-follower cascades, and the dark art of tuning consensus timing
+parameters consume disproportionate on-call effort, and incident postmortems
+chronically lag incident frequency.
+
+It is tempting to point a modern LLM agent at this pain and let it
+\emph{act}: pick the replication target, veto a suspicious log entry, or push a
+tuning change the instant a metric crosses a threshold. We argue this temptation
+should be resisted at the level of system architecture, not policy. Consensus
+algorithms --- Paxos~\cite{chandra2007paxos}, Raft~\cite{ongaro2014raft}, ZAB
+--- rest on a small number of narrow correctness invariants and are
+\emph{extremely} sensitive to non-determinism. The core guarantee is that two
+replicas applying the same committed log entry produce the same state. A
+non-deterministic model anywhere in the commit path violates it. The blast
+radius is the whole system.
+
+\paragraph{The determinism tension.}
+This produces a tension that \textsc{Aegis} is built to resolve cleanly. We
+\emph{want} an agent's pattern-recognition and narrative reasoning for the
+operational toil; we \emph{cannot} allow its non-determinism anywhere near
+replication. \textsc{Aegis} resolves the tension structurally by physically
+separating two planes that share only a read-only telemetry surface:
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=3pt]
+  \item a \textbf{data plane} --- a five-node Apache Ratis (Raft) cluster in
+        Java~25 providing locks, leases, and a versioned KV store over gRPC ---
+        that is entirely LLM-free; and
+  \item a \textbf{control plane} --- a Python operations agent --- that
+        \emph{observes, recommends, and documents}, but never decides consensus
+        outcomes and never mutates the cluster directly.
+\end{itemize}
+
+\noindent
+The agent consumes only \emph{exported} telemetry (a Prometheus scrape plus a
+Redis Streams event feed) and its only way to change the cluster is to open a
+GitHub pull request against a versioned configuration repository that a human
+reviews and merges. We call this the control-plane invariant
+(\autoref{sec:control}, ADR-001): \emph{the LLM is never in the request/data
+path.}
+
+\paragraph{Making the position a result.}
+An architectural stance ("LLM in the control plane only") risks reading as a
+\emph{position} rather than a \emph{result}, and risks the LLM looking
+decorative since anomaly classification is deterministic. \textsc{Aegis}
+answers both concerns with measurable artifacts. The config proposer is gated by
+a deterministic \emph{safety envelope} that makes unsafe consensus
+configurations structurally impossible to propose (\autoref{sec:control}). The
+root-cause diagnoser is evaluated against a deterministic baseline on a released
+benchmark. The contribution is engineering, design, and evaluation --- not a new
+consensus algorithm.
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{An architecture} that confines an LLM operations agent to the
+        control plane of a Raft coordination service, with two planes sharing a
+        telemetry surface but never a mutation surface
+        (\autoref{sec:arch},~\ref{sec:control}).
+  \item \textbf{A deterministic safety envelope} for consensus configuration
+        that rejects unsafe patches before any pull request is opened, so safety
+        is a property of the code rather than the model's good behaviour
+        (\autoref{sec:control}).
+  \item \textbf{\textsc{ConsensusOps-Bench}}, a reusable, pluggable benchmark of
+        33 labelled Raft incidents scoring anomaly classification and ranked
+        root-cause diagnosis as two separate capabilities (\autoref{sec:bench}).
+  \item \textbf{An honest evaluation} (\autoref{sec:results}) showing the
+        deterministic baseline is already near-perfect and a one-cent
+        LLM-with-retrieval run \emph{matches} it exactly --- evidence that cheap
+        retrieval suffices and the determinism belongs in the free classifier.
+\end{enumerate}
+
+% ===========================================================================
+\section{System Architecture}
+\label{sec:arch}
+
+\textsc{Aegis} is organised as two planes connected only by a telemetry surface.
+\autoref{fig:twoplane} shows the whole system; this section describes the data
+plane, and \autoref{sec:control} describes the control plane and the invariant.
+
+% ----- FIGURE 1: two-plane architecture ------------------------------------
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+% =====================  DATA PLANE  (left column, x ~ 0)  ==================
+\node[dbox, text width=3.2cm] (clients) at (0,8.2) {gRPC clients\\\scriptsize lock / lease / kv};
+\node[dbox, text width=3.2cm] (svc)     at (0,6.2) {Lock / KV gRPC services};
+\node[dbox, text width=3.2cm] (sm)      at (0,4.2) {Lock / KV state machines\\\scriptsize deterministic \texttt{apply()}};
+\node[dbox, text width=3.2cm] (raft)    at (0,2.0) {Apache Ratis\\\textbf{5-node Raft consensus}};
+
+% data-plane internal edges (request path, blue)
+\draw[flowblue] (clients) -- (svc);
+\draw[flowblue] (svc) -- (sm);
+\draw[flowblue] (sm) -- (raft);
+\draw[flowblue] (raft.west) to[out=160,in=200] node[edgelbl,left]{watch} (svc.west);
+
+% =====================  TELEMETRY SURFACE  (middle band, x ~ 5.4)  =========
+\node[tbox, text width=2.9cm, minimum height=2.0cm] (telem) at (5.4,5.2)
+     {\textbf{Telemetry}\\\textbf{surface}\\[3pt]\scriptsize Prometheus (pull)\\\scriptsize Redis Streams (push)};
+
+% data plane EXPORTS telemetry (one-way, blue) -- from state machine to surface
+\draw[flowblue] (sm.east) -- node[edgelbl,above]{exports} (telem.west);
+
+% =====================  CONTROL PLANE  (right column, x ~ 10.6)  ===========
+\node[cbox, text width=3.2cm] (classifier) at (10.6,8.2)
+     {Classifier\\\scriptsize LangGraph $+$\\\scriptsize deterministic heuristics};
+\node[cbox, text width=3.2cm] (proposer)   at (10.6,5.4)
+     {Proposer\\\scriptsize safety-enveloped patch};
+\node[cbox, text width=3.2cm] (postmortem) at (10.6,3.0)
+     {Postmortem\\\scriptsize tool-using drafter};
+
+% control plane READS telemetry (one-way, green)
+\draw[flowgreen] (telem.north) to[out=90,in=180]
+     node[edgelbl,above,pos=0.65]{reads} (classifier.west);
+
+% classifier -> proposer / postmortem (the Anomaly contract)
+\draw[flowgreen] (classifier) -- node[edgelbl,right]{\textit{Anomaly}} (proposer);
+\draw[flowgreen] (classifier.west) to[out=-150,in=150] (postmortem.west);
+
+% outputs (far right, x ~ 14.8)
+\node[obox, text width=2.5cm] (pr)    at (14.8,5.4) {GitHub PR\\\scriptsize config-repo};
+\node[obox, text width=2.5cm] (issue) at (14.8,3.0) {GitHub Issue\\\scriptsize postmortem};
+\draw[flowgreen] (proposer) -- (pr);
+\draw[flowgreen] (postmortem) -- (issue);
+
+% human reviewer
+\node[obox, dashed, text width=2.5cm] (human) at (14.8,7.6) {Human reviewer\\\scriptsize merges};
+\draw[flow] (pr) -- (human);
+
+% the ONE mutation pathway back to the data plane (red, strong, human-gated).
+% Routed along the bottom so it stays clear of every box and of the green edges.
+\coordinate (rb) at (14.8,0.4);   % below human reviewer
+\coordinate (lb) at (0,0.4);      % below the Raft node
+\draw[flowstrong] (human.south) -- (rb)
+     -- node[edgelbl,below]{human-reviewed PR \,(next config rotation)} (lb)
+     -- (raft.south);
+
+% =====================  plane backgrounds  ================================
+\begin{scope}[on background layer]
+  \node[fit=(clients)(svc)(sm)(raft), draw=aegisblue, dashed,
+        rounded corners, inner sep=11pt,
+        label={[aegisblue,font=\bfseries\small]above:DATA PLANE \,(Java 25, no LLM)}] {};
+  \node[fit=(classifier)(proposer)(postmortem)(pr)(issue)(human),
+        draw=aegisgreen, dashed, rounded corners, inner sep=11pt,
+        label={[aegisgreen,font=\bfseries\small]above:CONTROL PLANE \,(Python, LLM opt-in)}] {};
+\end{scope}
+
+\end{tikzpicture}%
+}
+\caption{The two-plane architecture. The data plane (left, blue) exports
+telemetry one-way to a shared \emph{telemetry surface} (centre, yellow); the
+control plane (right, green) only \emph{reads} it. \textbf{No arrow runs from
+the LLM agent into the data path.} The single pathway back to the cluster is a
+human-reviewed pull request (red) picked up on the next config rotation. Planes
+share a telemetry surface, never a mutation surface.}
+\label{fig:twoplane}
+\end{figure*}
+
+\subsection{Data plane: consensus on Apache Ratis}
+
+Reimplementing Raft is a common trap in distributed-systems projects and is not
+the contribution here. \textsc{Aegis} instead uses \textbf{Apache
+Ratis}~\cite{ratis} (a production Raft library used by Apache Ozone and IoTDB)
+as a dependency, wrapped in a Spring Boot component that exposes a narrow
+four-method state-machine abstraction --- \texttt{apply}, \texttt{query},
+\texttt{takeSnapshot}, \texttt{restoreSnapshot} --- to the downstream lock and
+KV modules. Those modules never touch Ratis's \texttt{RaftServer} or
+\texttt{RaftClient} directly. Snapshotting, log replication, leader election, and
+membership are Ratis's responsibility. The cluster runs five nodes (tolerating
+two failures), and a killed leader triggers a re-election that an integration
+test asserts deterministically.
+
+\subsection{Locks and leases with fencing tokens}
+
+The lock service is Chubby-style. A client first creates a \emph{session} with a
+TTL; it then acquires named locks scoped to that session. A lock is held until
+the session's lease expires or the client releases it. The fencing token handed
+back on acquisition is the \textbf{Raft log index} of the acquire command ---
+monotonic by construction across the cluster, so a delayed holder cannot
+clobber a newer one (\autoref{fig:ring}). Lease expiry is driven by a
+\emph{replicated tick}, so every replica agrees on which sessions are alive.
+
+% ----- FIGURE 4: 5-node Raft ring ------------------------------------------
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+   nodecircle/.style={circle, draw=aegisblue, fill=panelblue, line width=0.7pt,
+                      minimum size=1.05cm, font=\scriptsize, align=center},
+   leadercircle/.style={circle, draw=aegisgreen, fill=panelgreen, line width=1.0pt,
+                      minimum size=1.15cm, font=\scriptsize, align=center},
+   rep/.style={-{Stealth[length=1.8mm]}, draw=aegisgrey, line width=0.5pt},
+]
+% leader at top
+\node[leadercircle] (L) at (90:2.3cm) {\textbf{node3}\\\scriptsize leader};
+% four followers
+\node[nodecircle] (f1) at (162:2.3cm) {node1\\\scriptsize follower};
+\node[nodecircle] (f2) at (234:2.3cm) {node2\\\scriptsize follower};
+\node[nodecircle] (f3) at (306:2.3cm) {node4\\\scriptsize follower};
+\node[nodecircle] (f4) at (18:2.3cm)  {node5\\\scriptsize follower};
+
+% AppendEntries from leader to each follower
+\draw[rep] (L) -- (f1);
+\draw[rep] (L) -- (f2);
+\draw[rep] (L) -- (f3);
+\draw[rep] (L) -- (f4);
+
+% centre annotation
+\node[font=\scriptsize\itshape, align=center, text=aegisgrey] at (0,0)
+     {AppendEntries\\(replicate log)};
+
+% fencing token annotation
+\node[tbox, text width=4.4cm, below=1.9cm of f2, font=\scriptsize] (ft)
+     {\textbf{fencing token} $=$ Raft log index\\
+      monotonic, agreed by all replicas};
+\draw[flow] (ft.north) to[out=110,in=250] (f1.south);
+
+\end{tikzpicture}
+\caption{The five-node Raft topology. One leader (green, \texttt{node3})
+replicates the log to four followers (blue) via AppendEntries; the cluster
+tolerates two failures. A lock's fencing token is the Raft log index of its
+acquire command --- monotonic and agreed by every replica, so a stale holder can
+never overwrite a newer one.}
+\label{fig:ring}
+\end{figure}
+
+\paragraph{Leader-stamped time for determinism.}
+Every lock/lease implementation must compare ``now'' against stored TTLs. Reading
+the wall clock inside the state machine's \texttt{apply()} would break
+determinism: two replicas applying the same entry at different instants would
+compute different deadlines and drift apart. \textsc{Aegis} therefore
+\emph{stamps time on the leader side, not the apply side}. Each command carries
+an explicit \texttt{leader\_timestamp\_ms} in its proto envelope, set from an
+injectable clock at submission; the state machine reads that field and never
+calls \texttt{System.currentTimeMillis()}. Replicas always agree because they
+all read the same number from the same log entry. A consequence worth noting:
+clock skew between nodes becomes a \emph{control-plane} concern the classifier
+flags as \texttt{clock\_skew}, not a data-plane correctness bug.
+
+\subsection{Versioned key--value configuration store}
+
+The KV store is etcd-style: linearizable \texttt{Put}/\texttt{Get}, per-key
+version history with tombstones, prefix range queries over an ordered map, and
+\texttt{Watch} streams that fan out change events per replica. Watches are
+designed to survive leader failover.
+
+\subsection{Client SDKs}
+
+\textsc{Aegis} ships mirror-image Java and Python client SDKs. Both perform
+multi-endpoint failover (kill any node and the client rolls over to another),
+renew leases automatically from a background daemon thread, expose scoped-lock
+ergonomics (a closeable lock that releases on scope exit and surfaces its
+fencing token), and maintain resilient watch streams across reconnects.
+
+% ===========================================================================
+\section{The Control Plane and the LLM Invariant}
+\label{sec:control}
+
+\subsection{ADR-001: the LLM is never in the data path}
+
+The defining design decision is recorded as ADR-001 and is non-negotiable:
+\emph{every line of code that touches consensus submission, the state machines,
+or the gRPC services is LLM-free.} The agent lives in a physically separate
+Python package that (i) consumes only the \emph{exported} telemetry surface ---
+it has no gRPC client, no KV key, no lock session; (ii) emits structured
+\texttt{Anomaly} records; and (iii) mutates the cluster only by opening pull
+requests against a versioned configuration repository
+(ADR-004, \autoref{sec:control}). The package separation makes the boundary
+auditable: the Python side cannot even \emph{see} the Ratis APIs, so any import
+of a data-plane stub would be an immediate revert.
+
+The trade-off is explicit and accepted: there is no real-time autonomous
+remediation. An obvious tuning win sits idle until a human reviews the PR queue.
+For a coordination service that underpins everything else, paying review latency
+to keep an LLM hallucination structurally incapable of breaking consensus is the
+right exchange.
+
+\subsection{Two planes, one telemetry surface}
+
+The two planes share a \emph{telemetry} surface but never a \emph{mutation}
+surface (\autoref{fig:twoplane}). The data plane \emph{exports}: each node
+publishes Prometheus metrics on \texttt{/actuator/prometheus} and pushes Raft
+events to a Redis Streams topic. The control plane \emph{reads}: the classifier
+pulls Prometheus and tails the stream. The telemetry path is push/pull-curated,
+not LLM-queried --- the agent consumes a feed, it does not interrogate the
+cluster.
+
+\subsection{The three-stage pipeline}
+
+The agent is three composable command-line tools keyed on a single
+\texttt{Anomaly} JSON contract (\autoref{fig:pipeline}).
+
+% ----- FIGURE 2: control-plane pipeline ------------------------------------
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+% input + classifier + contract on the left, vertically centred at y=3
+\node[tbox, text width=2.4cm] (telem) at (0,3)
+     {Telemetry window\\\scriptsize Prometheus $+$\\\scriptsize Redis Streams};
+\node[cbox, text width=2.9cm] (cls) at (3.7,3)
+     {\textbf{Classifier}\\\scriptsize LangGraph orchestration\\\scriptsize 5 deterministic rules\\\scriptsize (the LLM never decides)};
+\node[obox, text width=2.7cm] (anom) at (7.4,3)
+     {\texttt{Anomaly}\\[2pt]\scriptsize \{kind, severity,\\\scriptsize evidence,\\\scriptsize suggested\_action\}};
+
+\draw[flowgreen] (telem) -- node[edgelbl,above]{reads} (cls);
+\draw[flowgreen] (cls)   -- node[edgelbl,above]{JSON} (anom);
+
+% --- proposer branch (upper, y=5.0) ---
+\node[cbox, text width=2.8cm] (prop) at (10.9,5.0)
+     {\textbf{Proposer}\\\scriptsize anomaly $\rightarrow$ YAML patch\\\scriptsize idempotent};
+\node[diamond, draw=aegisred, fill=panelyellow, aspect=1.6,
+      inner sep=1pt, font=\scriptsize, align=center, text width=1.3cm] (gate) at (14.0,5.0)
+     {safety\\envelope};
+\node[obox, text width=1.9cm] (pr) at (17.6,5.0) {GitHub PR\\\scriptsize config-repo};
+\node[obox, dashed, text width=1.9cm, font=\scriptsize] (blocked) at (14.0,2.8)
+     {blocked\\(logged, no PR)};
+
+\draw[flowgreen] (anom.north east) to[out=45,in=180] (prop.west);
+\draw[flowgreen] (prop) -- (gate);
+\draw[flowgreen] (gate) -- node[edgelbl,above,pos=0.45]{pass} (pr);
+\draw[flowstrong] (gate) -- node[edgelbl,right]{fail} (blocked);
+
+% --- postmortem branch (lower, y=1.0) ---
+\node[cbox, text width=2.8cm] (pm) at (10.9,1.0)
+     {\textbf{Postmortem}\\\scriptsize 4 read-only telemetry tools\\\scriptsize ranked root-cause};
+\node[obox, text width=1.9cm] (issue) at (14.6,1.0) {GitHub Issue\\\scriptsize draft};
+
+\draw[flowgreen] (anom.south east) to[out=-45,in=180]
+     node[edgelbl,below,pos=0.45]{if critical} (pm.west);
+\draw[flowgreen] (pm) -- (issue);
+
+\end{tikzpicture}%
+}
+\caption{The control-plane pipeline. A telemetry window flows into the
+deterministic \textbf{classifier}, which emits a single \texttt{Anomaly}
+contract \{kind, severity, evidence, suggested\_action\}. That contract drives
+two branches: the \textbf{proposer} turns it into a YAML patch that must pass the
+deterministic \emph{safety envelope} (diamond) before a pull request is opened
+--- failing patches are logged and never reach the queue; and the
+\textbf{postmortem} drafter uses four read-only telemetry tools to produce a
+ranked root-cause diagnosis as a GitHub Issue.}
+\label{fig:pipeline}
+\end{figure*}
+
+\paragraph{Classifier --- deterministic heuristics, not the LLM.}
+The classifier consumes a telemetry window and emits one
+\texttt{Anomaly\{kind, severity, evidence, suggested\_action\_class\}} per
+window. LangGraph \emph{orchestrates} the pipeline, but the \emph{decision} is
+made by five deterministic heuristic rules --- one per anomaly kind
+(\texttt{slow\_follower}, \texttt{lease\_starvation}, \texttt{clock\_skew},
+\texttt{split\_brain\_risk}, \texttt{election\_churn}, plus \texttt{none}). Each
+rule reads concrete signals (per-follower log lag, lease
+expiration/renewal ratios, cross-node timestamp spread, concurrent leadership
+claims, term-change counts) and returns a confidence; the graph picks the
+highest, breaking ties by severity. This keeps the decision reproducible,
+key-free, and CI-testable --- and, crucially, consistent with the invariant:
+the LLM never classifies.
+
+\paragraph{Proposer --- a safety-enveloped, idempotent PR.}
+Given an \texttt{Anomaly}, the proposer maps it to a YAML configuration patch
+(e.g.\ \texttt{slow\_follower} $\rightarrow$ raise the heartbeat interval). The
+patch is deep-merged onto the deployed config and the \emph{resulting full
+config} is run through a deterministic \textbf{safety envelope} before any PR is
+opened. The envelope encodes consensus-safety constraints derived from Raft's
+timescale separation $\text{broadcastTime} \ll \text{electionTimeout} \ll
+\text{MTBF}$~\cite{ongaro2014raft}. Its flagship rule requires
+$\text{election-timeout-min} \ge K \cdot \text{heartbeat-interval}$ with a
+conservative floor $K{=}3$: a heartbeat approaching the election timeout makes
+followers time out while the leader is healthy, triggering election storms and
+split-brain. Further rules enforce a valid (ordered, positive) election-timeout
+randomization range, a positive RPC timeout, leases renewable several ticks
+before expiry ($\text{tick} \le \text{ttl}/3$), non-negative skew grace, at
+least one retained KV version, and documented absolute bounds on every numeric
+field as a backstop against typos and adversarial overflow patches. The verdict
+aggregates \emph{all} violations in one pass. \textbf{Any violation blocks the
+proposal} --- it is logged with the violated rule id and never reaches the PR
+queue. Safety is thus a property of the code, not a judgement call by a model;
+unsafe configurations are structurally impossible to propose. The proposer is
+also \emph{idempotent}: its branch name is
+\texttt{aegis-agent/<kind>/<sha1-of-evidence>}, so re-running the same anomaly
+reuses one open PR rather than spamming the queue.
+
+\paragraph{Postmortem --- a tool-using drafter.}
+The postmortem drafter is triggered by a critical anomaly (or manually). It has
+a small, fixed budget of \textbf{four read-only telemetry tools} ---
+\texttt{get\_timeline}, \texttt{get\_raft\_term\_history},
+\texttt{correlate\_metric}, and \texttt{find\_similar\_past\_incident} --- each
+of which answers only from telemetry that already happened; no ad-hoc cluster
+RPCs are exposed as tools. By default it renders a \emph{deterministic template},
+so every operator gets a usable draft even with no API key and no network. An
+LLM-narrated strategy is opt-in. The diagnoser leads with a \emph{ranked
+root-cause hypothesis}: the deterministic \texttt{HeuristicDiagnoser} reuses the
+classifier rules, adds cross-signal correlation (e.g.\ follower lag co-occurring
+with leadership churn promotes \texttt{network\_partition} over a plain
+\texttt{slow\_follower\_disk}), and blends in retrieval of similar past
+incidents. The optional \texttt{RetrievalAugmentedDiagnoser} asks an LLM to rank
+the hypotheses from the retrieved context, and \emph{gracefully degrades} to the
+heuristic baseline whenever the model is unavailable.
+
+\subsection{ADR-004: a PR-only mutation pathway}
+
+The agent has exactly two output channels: \textbf{pull requests} against the
+versioned config repository (the data plane reads its tunables there on
+rotation) and \textbf{GitHub Issues} carrying postmortem drafts. There is no
+third channel --- no admin token, no direct command path. Every agent action is
+therefore reviewable, revertible, and auditable through ordinary \texttt{git}
+machinery, and the human-in-the-loop is structural rather than aspirational. The
+cost is latency, accepted in exchange for the safety budget; idempotency on
+evidence (proposer) and on issue title (postmortem) keeps chronic anomalies from
+flooding the queue.
+
+% ===========================================================================
+\section{Telemetry and Observability}
+\label{sec:telemetry}
+
+The telemetry surface is the only thing the two planes share, so its design is
+load-bearing. It has two complementary halves.
+
+\paragraph{Prometheus metrics (pull).}
+Each node exposes gauges and summaries on a standard Prometheus scrape
+endpoint. These cover the Raft cluster state (current term, leadership flag,
+commit index, last-applied index, and per-follower log lag), the locks-only
+lease and lock counters, and a gRPC request-latency summary reporting the p50,
+p90, and p99 quantiles. \autoref{tab:metrics} lists the metric names and types.
+
+\paragraph{Redis Streams events (push).}
+When \texttt{AEGIS\_TELEMETRY\_REDIS\_URL} is set, a telemetry auto-configuration
+lights up and a Redis-backed publisher fans every Raft event (term changes,
+leader changes, sampled log lag) to a Redis Streams topic. Consumers tail it
+with \texttt{XREAD}. This push feed is what lets the classifier work even when
+Prometheus is momentarily unavailable, and it is what the operator dashboard
+streams over server-sent events.
+
+\paragraph{Grafana + dashboard.}
+A provisioned Grafana dashboard renders the cluster state (term, role,
+per-follower log lag, commit index, gRPC latency percentiles). A separate
+read-only operator dashboard (an Express proxy plus a single-page UI) shows the
+live five-node topology, a server-sent-events telemetry tail, and a chaos
+overlay --- all strictly read-only consumers of the telemetry surface.
+
+\begin{table}[t]
+\centering
+\caption{Core telemetry metrics exported at \texttt{/actuator/prometheus} on
+each node.}
+\label{tab:metrics}
+\small
+\begin{tabular}{@{}llp{4.5cm}@{}}
+\toprule
+\textbf{Metric} & \textbf{Type} & \textbf{Notes} \\
+\midrule
+\texttt{aegis\_raft\_term}            & gauge   & current Raft term \\
+\texttt{aegis\_raft\_is\_leader}      & gauge   & 1 if this node is leader \\
+\texttt{aegis\_raft\_commit\_index}   & gauge   & last committed log index \\
+\texttt{aegis\_raft\_last\_applied\_index} & gauge & last index applied to the state machine \\
+\texttt{aegis\_raft\_log\_lag}        & gauge   & per-follower lag (leader only) \\
+\texttt{aegis\_lease\_renewals\_total}    & counter & locks module only \\
+\texttt{aegis\_lease\_expirations\_total} & counter & locks module only \\
+\texttt{aegis\_client\_request\_seconds}  & summary & p50/p90/p99 gRPC latency \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Chaos Engineering Harness}
+\label{sec:chaos}
+
+To give the agent something real to react to, \textsc{Aegis} ships a chaos
+harness of Bash fault injectors that operate on a running five-node cluster. The
+scenarios (\autoref{tab:chaos}) cover the main coordination-service failure
+modes: a leader partition (\texttt{docker network disconnect}), a slow follower
+(\texttt{tc qdisc netem delay} inside the container), a clock-skew proxy
+(\texttt{docker pause}/\texttt{unpause} cycles), a kill-and-restore, a flapping
+network, and a chained \texttt{critical-cascade} that drives the postmortem
+demo. Each script writes a canonical JSONL line to \texttt{chaos/events.jsonl}
+with an \texttt{at} timestamp, a phase (\texttt{start}/\texttt{end}), and the
+scenario --- that event format, not the underlying chaos primitive, is the
+load-bearing contract the dashboard correlates against the Redis event log.
+
+Two deliberate choices: \texttt{tc}/\texttt{docker} primitives rather than
+Toxiproxy (which would require inserting $5\times4=20$ proxies between Raft peers
+--- a non-trivial compose rewrite --- whereas \texttt{tc} runs inside the
+existing container), and a \texttt{CHAOS\_DRY\_RUN} mode that logs intended
+commands without touching containers, used as the first invocation and in CI.
+
+\begin{table}[t]
+\centering
+\caption{Chaos scenarios and the classifier output each is designed to trigger.}
+\label{tab:chaos}
+\small
+\begin{tabular}{@{}llp{3.4cm}@{}}
+\toprule
+\textbf{Script} & \textbf{Mechanism} & \textbf{Expected anomaly} \\
+\midrule
+\texttt{partition-leader} & network disconnect & \texttt{split\_brain\_risk} $\rightarrow$ \texttt{election\_churn} \\
+\texttt{slow-follower}    & \texttt{tc netem} delay & \texttt{slow\_follower} \\
+\texttt{clock-skew}       & pause/unpause cycles & \texttt{clock\_skew} \\
+\texttt{kill-and-restore} & kill then start & \texttt{election\_churn} / \texttt{none} \\
+\texttt{flapping-network} & repeated disconnect & \texttt{election\_churn} \\
+\texttt{critical-cascade} & chained faults & mixed critical (postmortem) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{ConsensusOps-Bench}
+\label{sec:bench}
+
+\textsc{ConsensusOps-Bench} is a reusable benchmark for coordination-service ops
+agents, released as the byproduct of building the root-cause diagnoser: the
+labelled incident corpus \emph{is} the benchmark dataset.
+
+\subsection{Corpus}
+
+The corpus is \textbf{33 labelled Raft incidents} --- 7 hand-authored seed
+fixtures plus 26 deterministically generated synthetic variants (no RNG) --- as
+self-contained JSON files. Each incident carries a ground-truth
+\texttt{classifier\_label} (one of 6 anomaly kinds), a ground-truth
+\texttt{root\_cause} (one of 6 causes), a severity, and \texttt{events} /
+\texttt{metrics} arrays byte-compatible with the chaos traces and the classifier
+replay format, so an incident can be replayed through the classifier
+\emph{and} drafted into a postmortem with no translation. The label sets and
+their counts appear in \autoref{tab:corpus}.
+
+\begin{table}[t]
+\centering
+\caption{\textsc{ConsensusOps-Bench} label sets (6 anomaly kinds, 6 root causes)
+and per-cause counts. 33 incidents total.}
+\label{tab:corpus}
+\small
+\begin{tabular}{@{}llc@{}}
+\toprule
+\textbf{Anomaly kind} & \textbf{Root cause} & \textbf{Count} \\
+\midrule
+\texttt{slow\_follower}     & \texttt{slow\_follower\_disk} & 8 \\
+\texttt{split\_brain\_risk} & \texttt{network\_partition}   & 5 \\
+\texttt{clock\_skew}        & \texttt{clock\_drift}         & 5 \\
+\texttt{election\_churn}    & \texttt{election\_storm}      & 5 \\
+\texttt{lease\_starvation}  & \texttt{lease\_starvation}    & 5 \\
+\texttt{none}               & \texttt{healthy}              & 5 \\
+\midrule
+\multicolumn{2}{r}{\textbf{Total}} & \textbf{33} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Two capabilities, scored separately}
+
+The benchmark scores two deliberately distinct capabilities:
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{Anomaly classification accuracy} --- given an incident's
+        telemetry window, does the agent fire the right anomaly \emph{kind}?
+        Scored against \texttt{classifier\_label}.
+  \item \textbf{Root-cause accuracy} --- does the diagnoser rank the right
+        \emph{root cause} at \textbf{top-1}, and within \textbf{top-$k$}
+        ($k{=}3$)? Scored against \texttt{root\_cause}.
+\end{enumerate}
+
+\noindent
+The separation is principled: a classifier answers \emph{``what signal
+fired?''} and a diagnoser answers \emph{``what actually caused it?''}. One
+classifier kind can map to several root causes (a lagging follower may be a slow
+disk, a saturated link, or a partition) and one root cause can light up several
+signals --- so the corpus labels both, independently.
+
+\subsection{Pluggable interface}
+
+The benchmark scores \emph{any} agent, not just \textsc{Aegis}'s. Both scored
+pieces are swappable: the classifier is any
+\texttt{Callable[[TelemetryWindow], Anomaly]} (only the emitted
+\texttt{Anomaly.kind} is scored) and the diagnoser is any object implementing a
+\texttt{diagnose(*, anomaly, window, source)\,$\rightarrow$\,DiagnosisResult}
+protocol returning a ranked list of hypotheses. Pass either, both, or neither;
+an omitted component falls back to the \textsc{Aegis} deterministic baseline for
+that capability.
+
+% ===========================================================================
+\section{Results}
+\label{sec:results}
+
+We evaluate two configurations on the full 33-incident corpus with top-$k$
+cutoff $k{=}3$: a \textbf{deterministic baseline} (\textsc{Aegis}'s own
+\texttt{ClassifierGraph} plus \texttt{HeuristicDiagnoser}, run fully offline,
+\$0, asserted in CI) and a \textbf{LLM-with-retrieval} run (the same
+deterministic classifier paired with the \texttt{RetrievalAugmentedDiagnoser}
+on \texttt{google/gemini-3.1-flash-lite} via OpenRouter, dated 2026-06-01). In
+\emph{both} columns the classifier is deterministic --- the LLM never
+classifies --- so the classification accuracy is identical by construction.
+
+\subsection{Headline scorecard}
+
+\autoref{tab:scorecard} and \autoref{fig:bars} give the result. The
+deterministic baseline already achieves perfect anomaly classification (33/33)
+and root-cause top-1 0.970 / top-3 1.000. The LLM-with-retrieval diagnoser
+\textbf{matches the deterministic baseline exactly} --- top-1 0.970, top-3 1.000
+--- completing all 33 incidents in \textbf{51.4\,s} ($\approx$1.6\,s/incident)
+for a \textbf{total API spend of \$0.0088} (under one cent).
+
+\begin{table}[t]
+\centering
+\caption{\textsc{ConsensusOps-Bench} scorecard (33 incidents, $k{=}3$). The
+LLM-with-retrieval diagnoser matches the deterministic baseline exactly.}
+\label{tab:scorecard}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Metric} & \textbf{Deterministic} & \textbf{LLM-with-} \\
+                & \textbf{baseline (\$0)} & \textbf{retrieval}$^{\dagger}$ \\
+\midrule
+Anomaly classification accuracy & \textbf{1.000} (33/33) & \textbf{1.000} (33/33) \\
+Root-cause top-1 accuracy       & \textbf{0.970} (32/33) & \textbf{0.970} (32/33) \\
+Root-cause top-3 accuracy       & \textbf{1.000} (33/33) & \textbf{1.000} (33/33) \\
+\bottomrule
+\end{tabular}
+
+\vspace{3pt}
+{\footnotesize $^{\dagger}$ \texttt{google/gemini-3.1-flash-lite} via OpenRouter,
+2026-06-01: 51.4\,s for all 33 incidents, \$0.0088 total. The classifier is
+deterministic in both columns.}
+\end{table}
+
+% ----- FIGURE 3: grouped bar chart -----------------------------------------
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=\columnwidth,
+  height=6.4cm,
+  bar width=15pt,
+  enlarge x limits=0.32,
+  ymin=0, ymax=1.12,
+  ytick={0,0.2,0.4,0.6,0.8,1.0},
+  ymajorgrids=true,
+  grid style={dashed,gray!30},
+  ylabel={Accuracy},
+  symbolic x coords={Classification, {Top-1}, {Top-3}},
+  xtick=data,
+  x tick label style={font=\small},
+  nodes near coords,
+  nodes near coords align={vertical},
+  every node near coord/.append style={font=\scriptsize,
+        /pgf/number format/fixed,
+        /pgf/number format/precision=3, /pgf/number format/fixed zerofill},
+  legend style={at={(0.5,-0.20)}, anchor=north, legend columns=2,
+                draw=aegisgrey, font=\small},
+  legend cell align={left},
+]
+\addplot[draw=aegisblue, fill=aegisblue!55,
+         nodes near coords style={anchor=south east, xshift=-2pt}] coordinates {
+  (Classification,1.000) ({Top-1},0.970) ({Top-3},1.000) };
+\addplot[draw=aegisgreen, fill=aegisgreen!55,
+         nodes near coords style={anchor=south west, xshift=2pt}] coordinates {
+  (Classification,1.000) ({Top-1},0.970) ({Top-3},1.000) };
+\legend{Deterministic baseline (\$0), LLM-with-retrieval (\$0.0088)}
+\end{axis}
+\end{tikzpicture}
+\caption{Deterministic baseline vs.\ LLM-with-retrieval on the three benchmark
+metrics. The bars are identical: the cheap LLM-with-retrieval diagnoser exactly
+matches the free deterministic baseline on this corpus, and the classifier
+(left group) is deterministic in both runs.}
+\label{fig:bars}
+\end{figure}
+
+\subsection{Per-class detail}
+
+Anomaly classification is perfect across all six classes in both runs:
+\texttt{clock\_skew} 5/5, \texttt{election\_churn} 5/5,
+\texttt{lease\_starvation} 5/5, \texttt{none} 5/5, \texttt{slow\_follower} 8/8,
+\texttt{split\_brain\_risk} 5/5 (\autoref{tab:perclass}, left). Root-cause top-1
+is perfect on five of six causes in both runs --- \texttt{clock\_drift} 5/5,
+\texttt{election\_storm} 5/5, \texttt{healthy} 5/5, \texttt{lease\_starvation}
+5/5, \texttt{network\_partition} 5/5 --- with a single miss on
+\texttt{slow\_follower\_disk} (7/8) (\autoref{tab:perclass}, right).
+
+\begin{table}[t]
+\centering
+\caption{Per-class anomaly classification (left) and per-cause root-cause top-1
+(right). Identical in both runs.}
+\label{tab:perclass}
+\small
+\begin{minipage}[t]{0.49\columnwidth}
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Anomaly kind} & \\
+\midrule
+\texttt{clock\_skew}        & 5/5 \\
+\texttt{election\_churn}    & 5/5 \\
+\texttt{lease\_starvation}  & 5/5 \\
+\texttt{none}               & 5/5 \\
+\texttt{slow\_follower}     & 8/8 \\
+\texttt{split\_brain\_risk} & 5/5 \\
+\midrule
+\textbf{all}                & \textbf{33/33} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.49\columnwidth}
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Root cause} & \\
+\midrule
+\texttt{clock\_drift}        & 5/5 \\
+\texttt{election\_storm}     & 5/5 \\
+\texttt{healthy}             & 5/5 \\
+\texttt{lease\_starvation}   & 5/5 \\
+\texttt{network\_partition}  & 5/5 \\
+\texttt{slow\_follower\_disk} & 7/8 \\
+\midrule
+\textbf{top-1}               & \textbf{32/33} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\subsection{The single honest miss}
+
+The one top-1 miss is identical in both runs and is reported transparently. On
+incident \texttt{seed-critical\_cascade} the ground-truth root cause is
+\texttt{slow\_follower\_disk}, but the top-1 prediction is
+\texttt{election\_storm}; the correct cause is recovered at top-3
+(\texttt{election\_storm}, \texttt{network\_partition},
+\texttt{slow\_follower\_disk}). This is a genuine cascade: a disk-bound follower
+falls behind, the resulting instability triggers an election storm, and the
+\emph{proximate} election signal masks the \emph{root} disk cause in the
+top-ranked hypothesis. The cross-signal correlation correctly surfaces all three
+candidates, so the operator sees the true cause within the top-3 ranking. We
+prefer to keep and explain this miss rather than tune it away --- it is exactly
+the kind of multi-signal incident a benchmark should contain.
+
+\subsection{Discussion: why is the LLM here at all?}
+
+The headline finding is deliberately uncomfortable for the LLM: on this corpus,
+a one-cent LLM-with-retrieval diagnoser is \emph{exactly as accurate} as the
+free deterministic baseline, neither better nor worse, including the same miss.
+We read this as a positive architectural result rather than a negative one.
+First, it validates the invariant: the determinism that matters lives in the
+\emph{free} classifier, and the (metered) LLM is confined to advisory diagnosis
+where being wrong costs a human a second of review, not a split-brain. Second,
+it sets an honest bar --- on well-structured telemetry with good retrieval, a
+cheap model suffices, and one should not pay for a frontier model where a Flash
+model and a heuristic baseline tie. Third, the LLM's value is not captured by
+accuracy alone: it produces the human-readable narrative postmortem prose around
+the ranked hypotheses, which the deterministic template renders more rigidly.
+The benchmark's job is to keep that value claim honest, and here it does.
+
+% ===========================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Coordination services.}
+\textsc{Aegis} sits squarely in the lineage of Chubby~\cite{burrows2006chubby},
+ZooKeeper~\cite{zookeeper}, and etcd~\cite{etcd}. Chubby established the
+coarse-grained lock service with sessions and fencing; ZooKeeper generalised it
+to a hierarchical znode store with watches; etcd paired a Raft core with a
+versioned KV API and lease-based locks. \textsc{Aegis} adopts the same
+data-plane semantics --- sessions, fencing (here, the Raft log index), versioned
+KV with watches --- and does not claim to advance them. Its contribution is the
+control plane layered above.
+
+\paragraph{Consensus.}
+The data plane stands on Raft~\cite{ongaro2014raft}, whose explicit goal was
+understandability, and on the practical-Paxos lessons of ``Paxos Made
+Live''~\cite{chandra2007paxos}, which documents how sensitive a real consensus
+deployment is to subtle non-determinism --- precisely the sensitivity ADR-001
+respects. \textsc{Aegis} uses \textbf{Apache Ratis}~\cite{ratis} as the Raft
+implementation rather than reimplementing the algorithm, and the safety
+envelope's timescale constraints come directly from the Raft paper's
+$\text{broadcastTime} \ll \text{electionTimeout} \ll \text{MTBF}$ guidance.
+
+\paragraph{LLMs and AIOps.}
+A growing body of work applies LLM agents to operations --- incident triage,
+log analysis, runbook automation, and self-healing frameworks. Some proposals go
+further and place model reasoning inside critical decision paths. \textsc{Aegis}
+takes the contrarian, conservative stance for a correctness-critical substrate:
+the agent observes, recommends, and documents, but its only mutation pathway is
+a human-reviewed pull request, and unsafe proposals are structurally blocked
+before review. The closest spirit is operational tooling that augments rather
+than replaces the human operator (e.g.\ the postmortem discipline of the Google
+SRE practice~\cite{srebook}), made concrete here with a released benchmark and a
+deterministic safety envelope.
+
+% ===========================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+\textsc{Aegis} demonstrates that an LLM operations agent can deliver real value
+to a distributed coordination service --- anomaly classification, safety-enveloped
+config proposals, and ranked-root-cause postmortems --- \emph{without ever
+entering the consensus data path}. The architecture makes the invariant
+structural: two planes share a telemetry surface but never a mutation surface,
+the classifier's decision is deterministic, the proposer's safety is a property
+of the code, and the only pathway back to the cluster is a pull request a human
+merges. On \textsc{ConsensusOps-Bench}, the deterministic baseline is already
+near-perfect and a one-cent LLM-with-retrieval run matches it exactly --- a
+finding that, rather than embarrassing the LLM, confirms the right division of
+labour: put the determinism in the free classifier, confine the model to
+advisory diagnosis, and keep the human on the merge gate.
+
+\paragraph{Limitations and future work.}
+The benchmark is modest in size (33 incidents) and substantially synthetic;
+broader, real-incident coverage is future work. The agent is observation-only by
+design --- we treat this as a feature, not a limitation, for a
+correctness-critical substrate. The largest deferred directions are predictive
+lead-time detection (forecasting a cascade from leading indicators),
+generalisation of the same agent to a third-party etcd/ZooKeeper cluster's
+metrics, and counterfactual sandbox verification that embeds an empirical
+before/after proof in each proposal. None of these requires relaxing ADR-001.
+
+% ===========================================================================
+\begin{thebibliography}{9}
+\small
+
+\bibitem{burrows2006chubby}
+M.~Burrows.
+\newblock The Chubby lock service for loosely-coupled distributed systems.
+\newblock In \emph{OSDI}, 2006.
+
+\bibitem{ongaro2014raft}
+D.~Ongaro and J.~Ousterhout.
+\newblock In search of an understandable consensus algorithm (Raft).
+\newblock In \emph{USENIX ATC}, 2014.
+
+\bibitem{chandra2007paxos}
+T.~D. Chandra, R.~Griesemer, and J.~Redstone.
+\newblock Paxos made live: an engineering perspective.
+\newblock In \emph{PODC}, 2007.
+
+\bibitem{zookeeper}
+P.~Hunt, M.~Konar, F.~P. Junqueira, and B.~Reed.
+\newblock ZooKeeper: wait-free coordination for internet-scale systems.
+\newblock In \emph{USENIX ATC}, 2010. \url{https://zookeeper.apache.org}.
+
+\bibitem{etcd}
+The etcd authors.
+\newblock etcd: a distributed, reliable key-value store.
+\newblock \url{https://etcd.io}.
+
+\bibitem{ratis}
+The Apache Ratis project.
+\newblock Apache Ratis: a Java library implementing the Raft protocol.
+\newblock \url{https://ratis.apache.org}.
+
+\bibitem{srebook}
+B.~Beyer, C.~Jones, J.~Petoff, and N.~R. Murphy (eds.).
+\newblock \emph{Site Reliability Engineering: How Google Runs Production
+Systems}.
+\newblock O'Reilly, 2016.
+
+\end{thebibliography}
+
+\end{document}

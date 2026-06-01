@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Critical multi-failure cascade for the M8 postmortem demo: slow follower
+# Critical multi-failure cascade for the postmortem drafter demo: slow follower
 # *and* a leader partition *and* a kill, all overlapping. Drives the
 # classifier into a critical severity and gives the postmortem drafter
 # something to chew on.

@@ -50,15 +50,20 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--stream", default=os.environ.get("AEGIS_AGENT_STREAM", "aegis.events"))
     p.add_argument("--prometheus-url", action="append", default=None,
                    help="Optional Prometheus scrape URL(s) for metric tools (repeat to add more).")
-    p.add_argument("--use-claude", action="store_true",
-                   help="Use the optional LLM-narrated strategy (Anthropic Messages SDK "
-                        "tool-use loop) instead of the deterministic template; needs the "
-                        "'anthropic' extra + ANTHROPIC_API_KEY.")
-    p.add_argument("--model", default=os.environ.get("AEGIS_AGENT_MODEL", "claude-opus-4-8"))
+    p.add_argument("--use-llm", "--use-claude", dest="use_claude", action="store_true",
+                   help="Use the optional LLM-narrated strategy (tool-use loop) instead of "
+                        "the deterministic template. Default backend is OpenRouter (any "
+                        "OpenAI-compatible model); see --provider. On any failure the drafter "
+                        "falls back to the template, so you always get a draft.")
+    p.add_argument("--model",
+                   default=os.environ.get("AEGIS_AGENT_MODEL", "google/gemini-2.0-flash-001"),
+                   help="Model slug for --use-llm. Default is a cheap OpenRouter Gemini Flash "
+                        "slug; override with AEGIS_AGENT_MODEL or --model (e.g. your exact "
+                        "Gemini Flash-Lite slug). For --provider anthropic use e.g. claude-opus-4-8.")
     p.add_argument("--provider", choices=["anthropic", "openrouter"],
-                   default=os.environ.get("AEGIS_AGENT_PROVIDER", "anthropic"),
-                   help="LLM backend for --use-claude (default: anthropic). "
-                        "'openrouter' routes through any OpenAI-compatible gateway.")
+                   default=os.environ.get("AEGIS_AGENT_PROVIDER", "openrouter"),
+                   help="LLM backend for --use-llm (default: openrouter — gives access to many "
+                        "models via one key). 'anthropic' uses the native Anthropic SDK instead.")
     p.add_argument("--openrouter-key", default=os.environ.get("OPENROUTER_API_KEY"),
                    help="OpenRouter API key (or OPENROUTER_API_KEY env) for --provider openrouter.")
     p.add_argument("--openrouter-base-url",
