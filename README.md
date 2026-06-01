@@ -79,6 +79,20 @@ picked up on the next config rotation.
 Later additions are woven into the proposer and postmortem flows: **counterfactual sandbox verification**, a
 **static safety envelope**, and **ranked root-cause diagnosis** (the [benchmark](./benchmark/README.md) corpus).
 
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| **Consensus / data plane** | Java 25 · [Apache Ratis](https://ratis.apache.org/) (Raft) · Spring Boot · gRPC + Protocol Buffers · Maven |
+| **Control-plane agents** | Python 3.10+ · LangGraph · OpenRouter (LLM, default provider) · pytest |
+| **Telemetry & observability** | Prometheus · Grafana · Redis Streams · Micrometer |
+| **Client SDKs** | Java + Python — multi-endpoint failover, auto-renewing leases, resilient watches |
+| **Operator dashboard** | Node.js · Express · Tailwind CSS · Server-Sent Events |
+| **Chaos harness** | Bash · `tc`/`netem` · `docker network` / `docker pause` |
+| **Packaging & infra** | Docker + Docker Compose v2 |
+| **Benchmark** | ConsensusOps-Bench — 33 labelled Raft incidents (Python) |
+| **Paper & site** | LaTeX (TikZ / pgfplots) · static marketing site on Cloudflare Pages |
+
 ## Quick start
 
 **Prerequisites:** Docker + Compose v2. For the agents and test suites: Python 3.10+. The
